@@ -21,6 +21,9 @@
     --warning: #fbbf24;
     --blue: #60a5fa;
     --purple: #c084fc;
+    --inactive-bg: rgba(148, 163, 184, 0.06);
+    --inactive-text: #64748b;
+    --inactive-border: rgba(148, 163, 184, 0.15);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -141,6 +144,39 @@
   tr { transition: background 0.2s; }
   tr:hover td { background: rgba(255, 255, 255, 0.02); }
 
+  /* 非營運站點：整列灰色 */
+  tr.inactive {
+    background: var(--inactive-bg) !important;
+    opacity: 0.6;
+  }
+  tr.inactive td {
+    color: var(--inactive-text) !important;
+    border-bottom-color: var(--inactive-border);
+  }
+  tr.inactive .station-name,
+  tr.inactive .num,
+  tr.inactive .num-regular,
+  tr.inactive .num-electric,
+  tr.inactive .num-space,
+  tr.inactive .progress-label {
+    color: var(--inactive-text) !important;
+    text-shadow: none !important;
+  }
+  tr.inactive .row-status {
+    background: var(--inactive-text) !important;
+    box-shadow: none !important;
+  }
+  tr.inactive .progress-track {
+    background: rgba(148, 163, 184, 0.1);
+  }
+  tr.inactive .progress-segment.regular,
+  tr.inactive .progress-segment.electric {
+    background: var(--inactive-text) !important;
+  }
+  tr.inactive .remove-btn {
+    color: var(--inactive-text) !important;
+  }
+
   .row-status {
     display: inline-block;
     width: 6px;
@@ -166,7 +202,6 @@
     letter-spacing: 0.5px;
   }
 
-  /* 拖拽手柄（桌面版單槓） */
   .drag-handle {
     display: inline-flex;
     align-items: center;
@@ -196,7 +231,6 @@
   .drag-handle:hover::before { background: var(--primary); }
   .drag-handle:active { cursor: grabbing; }
 
-  /* 手機版上下箭頭（預設隱藏，手機版顯示） */
   .mobile-arrows {
     display: none;
     flex-direction: column;
@@ -272,7 +306,6 @@
   }
   .remove-btn:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
 
-  /* Modal 通用 */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -382,7 +415,6 @@
   .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
   .scroll-area::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-  /* 確認對話框 */
   .confirm-box {
     background: var(--panel-bg);
     border-radius: 16px;
@@ -413,7 +445,6 @@
   }
   .confirm-actions .btn { min-width: 80px; }
 
-  /* Toast 提示 */
   .toast {
     position: fixed;
     bottom: 24px;
@@ -484,7 +515,6 @@
     .progress-wrapper { width: 100%; }
     .progress-track { min-width: 40px; }
 
-    /* 手機版：隱藏桌面拖拽手柄，顯示上下箭頭 */
     .drag-handle { display: none !important; }
     .mobile-arrows { display: flex; }
 
@@ -583,7 +613,6 @@ let allStationsLoaded = false;
 let currentStationData = [];
 let currentFilter = "";
 
-// 確認對話框狀態
 let pendingConfirmAction = null;
 
 const $ = id => document.getElementById(id);
@@ -649,6 +678,18 @@ function flatten(data) {
   walk(data);
   return result;
 }
+
+function isActive(station) {
+  const act = first(station, ["act", "status", "active"]);
+  if (act === undefined) return true;
+  const s = String(act).trim().toLowerCase();
+  if (s === "1" || s === "true" || s === "active" || s === "營運中" || s === "正常") return true;
+  if (s === "0" || s === "false" || s === "inactive" || s === "暫停營運" || s === "暫停") return false;
+  const n = Number(s);
+  if (Number.isFinite(n)) return n !== 0;
+  return true;
+}
+
 function parseCounts(station) {
   let regular = null, electric = null, total = null;
   const detail = station.available_spaces_detail;
@@ -794,7 +835,7 @@ function render(results) {
   const processedData = targets.map((name, index) => {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
     if (!station) {
-      return { name, index, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0 };
+      return { name, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0 };
     }
     const counts = parseCounts(station);
     const bikes = counts.total;
@@ -822,6 +863,7 @@ function render(results) {
     }
     return {
       name, index, found: true,
+      active: isActive(station),
       total: bikes === null ? -1 : bikes,
       regular: counts.regular === null ? -1 : counts.regular,
       electric: counts.electric === null ? -1 : counts.electric,
@@ -855,17 +897,23 @@ function render(results) {
     }
 
     found++;
-    const bikes = data.total === -1 ? null : data.total;
-    const spaces = data.spaces === -1 ? null : data.spaces;
 
-    if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
-    else if (bikes === 0) tr.classList.add("empty");
-    else if (spaces === 0) tr.classList.add("full");
-    else if (bikes < 3) tr.classList.add("low");
-    else tr.classList.add("good");
+    // 非營運站點 → 整列灰色
+    if (!data.active) {
+      tr.classList.add("inactive");
+    } else {
+      const bikes = data.total === -1 ? null : data.total;
+      const spaces = data.spaces === -1 ? null : data.spaces;
+      if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
+      else if (bikes === 0) tr.classList.add("empty");
+      else if (spaces === 0) tr.classList.add("full");
+      else if (bikes < 3) tr.classList.add("low");
+      else tr.classList.add("good");
+    }
 
     const regStr = data.regular === -1 ? "--" : data.regular;
     const elecStr = data.electric === -1 ? "--" : data.electric;
+    const spacesVal = data.spaces === -1 ? null : data.spaces;
     
     let electricText = `<span class="num num-regular" style="color:var(--text-muted);">${elecStr}</span>`;
     if (data.electric > 0) {
@@ -898,11 +946,12 @@ function render(results) {
           </div>
           <span class="row-status"></span>
           ${data.name}
+          ${!data.active ? '<span style="margin-left:8px;font-size:10px;font-weight:600;letter-spacing:0.5px;color:var(--inactive-text);border:1px solid var(--inactive-border);padding:2px 6px;border-radius:4px;">非營運</span>' : ''}
         </div>
       </td>
       <td data-label="Regular"><span class="num num-regular">${regStr}</span></td>
       <td data-label="Electric">${electricText}</td>
-      <td data-label="Spaces"><span class="num num-space">${spaces === null ? "--" : spaces}</span></td>
+      <td data-label="Spaces"><span class="num num-space">${spacesVal === null ? "--" : spacesVal}</span></td>
       <td data-label="Fill %" class="progress-cell">${progressHtml}</td>
       <td>
         <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">&minus;</button>

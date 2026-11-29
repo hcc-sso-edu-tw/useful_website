@@ -21,6 +21,7 @@
     --warning: #fbbf24;
     --blue: #60a5fa;
     --purple: #c084fc;
+    --space-bar: #334155;   /* 進度條空位區段：更暗 */
     --inactive-bg: rgba(148, 163, 184, 0.06);
     --inactive-text: #64748b;
     --inactive-border: rgba(148, 163, 184, 0.15);
@@ -144,7 +145,6 @@
   tr { transition: background 0.2s; }
   tr:hover td { background: rgba(255, 255, 255, 0.02); }
 
-  /* 非營運站點：整列灰色 */
   tr.inactive {
     background: var(--inactive-bg) !important;
     opacity: 0.6;
@@ -158,6 +158,7 @@
   tr.inactive .num-regular,
   tr.inactive .num-electric,
   tr.inactive .num-space,
+  tr.inactive .num-zero,
   tr.inactive .progress-label {
     color: var(--inactive-text) !important;
     text-shadow: none !important;
@@ -170,7 +171,8 @@
     background: rgba(148, 163, 184, 0.1);
   }
   tr.inactive .progress-segment.regular,
-  tr.inactive .progress-segment.electric {
+  tr.inactive .progress-segment.electric,
+  tr.inactive .progress-segment.space {
     background: var(--inactive-text) !important;
   }
   tr.inactive .remove-btn {
@@ -262,11 +264,12 @@
   tr.drag-over td { border-top: 2px solid var(--primary); }
 
   .num { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
-  .num-regular { color: var(--text-muted); }
-  .num-electric { color: var(--purple); text-shadow: 0 0 10px rgba(192, 132, 252, 0.3); }
-  .num-space { color: var(--blue); }
+  .num-regular { color: var(--success); }
+  .num-electric { color: var(--warning); text-shadow: 0 0 10px rgba(251, 191, 36, 0.3); }
+  .num-space { color: var(--text-muted); }
+  .num-zero { color: var(--danger); text-shadow: 0 0 10px rgba(248, 113, 113, 0.3); }
 
-  .progress-cell { min-width: 140px; }
+  .progress-cell { min-width: 160px; }
   .progress-wrapper { display: flex; align-items: center; gap: 8px; }
   .progress-track {
     flex: 1;
@@ -274,12 +277,13 @@
     background: rgba(255, 255, 255, 0.08);
     border-radius: 5px;
     overflow: hidden;
-    min-width: 60px;
+    min-width: 80px;
     display: flex;
   }
   .progress-segment { height: 100%; transition: width 0.3s ease; }
   .progress-segment.regular { background: var(--success); }
   .progress-segment.electric { background: var(--warning); }
+  .progress-segment.space { background: var(--space-bar); }
   .progress-label {
     font-size: 12px;
     font-weight: 600;
@@ -711,6 +715,17 @@ function returnCount(station) {
 }
 function saveTargets() { localStorage.setItem(STORAGE_KEY, JSON.stringify(targets)); }
 
+// 數值轉 HTML：0 顯示紅色，null 顯示 "--"
+function numHtml(val, className) {
+  if (val === null || val === undefined || val === -1) {
+    return `<span class="num ${className}" style="color:var(--text-muted);">--</span>`;
+  }
+  if (val === 0) {
+    return `<span class="num ${className} num-zero">0</span>`;
+  }
+  return `<span class="num ${className}">${val}</span>`;
+}
+
 // --- 重置 ---
 function showResetConfirm() {
   showConfirm(
@@ -835,7 +850,7 @@ function render(results) {
   const processedData = targets.map((name, index) => {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
     if (!station) {
-      return { name, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0 };
+      return { name, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0, spacePct: 0 };
     }
     const counts = parseCounts(station);
     const bikes = counts.total;
@@ -846,16 +861,19 @@ function render(results) {
     let progressPercent = null;
     let regularPct = 0;
     let electricPct = 0;
+    let spacePct = 0;
     if (bikes !== null && bikes !== -1 && spaces !== null && spaces !== -1) {
       const capacity = bikes + spaces;
       if (capacity > 0) {
         progressPercent = Math.min(100, Math.round((bikes / capacity) * 100));
         regularPct = Math.min(100, (regular / capacity) * 100);
         electricPct = Math.min(100, (electric / capacity) * 100);
-        if (regularPct + electricPct > 100) {
-          const scale = 100 / (regularPct + electricPct);
-          regularPct *= scale;
-          electricPct *= scale;
+        spacePct = Math.min(100, (spaces / capacity) * 100);
+        const totalPct = regularPct + electricPct + spacePct;
+        if (totalPct > 0) {
+          regularPct = (regularPct / totalPct) * 100;
+          electricPct = (electricPct / totalPct) * 100;
+          spacePct = (spacePct / totalPct) * 100;
         }
       } else {
         progressPercent = 0;
@@ -868,7 +886,7 @@ function render(results) {
       regular: counts.regular === null ? -1 : counts.regular,
       electric: counts.electric === null ? -1 : counts.electric,
       spaces: spaces === null ? -1 : spaces,
-      progress: progressPercent, regularPct, electricPct, station
+      progress: progressPercent, regularPct, electricPct, spacePct, station
     };
   });
 
@@ -898,7 +916,6 @@ function render(results) {
 
     found++;
 
-    // 非營運站點 → 整列灰色
     if (!data.active) {
       tr.classList.add("inactive");
     } else {
@@ -911,25 +928,23 @@ function render(results) {
       else tr.classList.add("good");
     }
 
-    const regStr = data.regular === -1 ? "--" : data.regular;
-    const elecStr = data.electric === -1 ? "--" : data.electric;
+    const regStr = data.regular === -1 ? null : data.regular;
+    const elecStr = data.electric === -1 ? null : data.electric;
     const spacesVal = data.spaces === -1 ? null : data.spaces;
     
-    let electricText = `<span class="num num-regular" style="color:var(--text-muted);">${elecStr}</span>`;
-    if (data.electric > 0) {
-      electricText = `<span class="num num-electric">${elecStr}</span>`;
-    }
+    let electricText = data.electric > 0 
+      ? `<span class="num num-electric">${data.electric}</span>` 
+      : (data.electric === 0 ? `<span class="num num-electric num-zero">0</span>` : `<span class="num" style="color:var(--text-muted);">--</span>`);
 
     let progressHtml = '<span style="color:var(--text-muted);">--</span>';
     if (data.progress !== null) {
       const pct = data.progress;
-      const regPct = data.regularPct;
-      const elecPct = data.electricPct;
       progressHtml = `
         <div class="progress-wrapper">
           <div class="progress-track">
-            <div class="progress-segment regular" style="width: ${regPct}%;"></div>
-            <div class="progress-segment electric" style="width: ${elecPct}%;"></div>
+            <div class="progress-segment regular" style="width: ${data.regularPct}%;"></div>
+            <div class="progress-segment electric" style="width: ${data.electricPct}%;"></div>
+            <div class="progress-segment space" style="width: ${data.spacePct}%;"></div>
           </div>
           <span class="progress-label">${pct}%</span>
         </div>
@@ -949,9 +964,9 @@ function render(results) {
           ${!data.active ? '<span style="margin-left:8px;font-size:10px;font-weight:600;letter-spacing:0.5px;color:var(--inactive-text);border:1px solid var(--inactive-border);padding:2px 6px;border-radius:4px;">非營運</span>' : ''}
         </div>
       </td>
-      <td data-label="Regular"><span class="num num-regular">${regStr}</span></td>
+      <td data-label="Regular">${numHtml(regStr, 'num-regular')}</td>
       <td data-label="Electric">${electricText}</td>
-      <td data-label="Spaces"><span class="num num-space">${spacesVal === null ? "--" : spacesVal}</span></td>
+      <td data-label="Spaces">${numHtml(spacesVal, 'num-space')}</td>
       <td data-label="Fill %" class="progress-cell">${progressHtml}</td>
       <td>
         <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">&minus;</button>

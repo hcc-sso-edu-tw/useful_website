@@ -6,22 +6,17 @@
 <title>YouBike Live Monitor</title>
 <style>
   :root {
-    /* Dark Tech Theme Variables */
     --bg: #0f172a;
     --panel-bg: #1e293b;
-    --panel-bg-hover: #1e293b;
     --border: #334155;
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
-    
     --primary: #2dd4bf;
     --primary-hover: #14b8a6;
     --primary-glow: rgba(45, 212, 191, 0.2);
-    
     --danger: #f87171;
     --danger-bg: rgba(248, 113, 113, 0.1);
     --danger-border: rgba(248, 113, 113, 0.3);
-    
     --success: #4ade80;
     --warning: #fbbf24;
     --blue: #60a5fa;
@@ -44,7 +39,6 @@
 
   .container { max-width: 1100px; margin: auto; }
 
-  /* Header */
   header {
     display: flex;
     justify-content: space-between;
@@ -63,12 +57,7 @@
   }
   .sub { color: var(--text-muted); font-size: 13px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
   
-  .header-actions {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
+  .header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   
   .btn {
     border: 1px solid transparent;
@@ -89,18 +78,10 @@
   .btn:active { transform: scale(0.98); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
   
-  .btn-outline {
-    background: transparent;
-    color: var(--text-main);
-    border: 1px solid var(--border);
-  }
+  .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border); }
   .btn-outline:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--text-muted); box-shadow: none; }
   
-  .btn-danger-outline {
-    background: transparent;
-    color: var(--text-muted);
-    border: 1px solid var(--border);
-  }
+  .btn-danger-outline { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
   .btn-danger-outline:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); box-shadow: none; }
   
   .btn-icon {
@@ -116,7 +97,6 @@
   }
   .btn-icon:hover { background: var(--primary-glow); box-shadow: 0 0 15px var(--primary-glow); }
 
-  /* Message Bar */
   #message {
     padding: 12px 16px;
     background: var(--panel-bg);
@@ -131,13 +111,8 @@
     gap: 10px;
     font-variant-numeric: tabular-nums;
   }
-  #message.error {
-    color: var(--danger);
-    background: var(--danger-bg);
-    border-color: var(--danger-border);
-  }
+  #message.error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
 
-  /* Table */
   .table-container {
     background: var(--panel-bg);
     border-radius: 12px;
@@ -146,16 +121,9 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
   }
   
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-  }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
   
-  th, td {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
-  }
+  th, td { padding: 16px 20px; border-bottom: 1px solid var(--border); }
   
   th {
     background: rgba(15, 23, 42, 0.4);
@@ -170,29 +138,9 @@
   th:last-child, td:last-child { padding-right: 24px; text-align: right; }
   
   tr:last-child td { border-bottom: none; }
-  
   tr { transition: background 0.2s; }
   tr:hover td { background: rgba(255, 255, 255, 0.02); }
 
-  /* Sortable Headers */
-  th.sortable {
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.2s;
-  }
-  th.sortable:hover { color: var(--text-main); }
-  th.sortable .sort-icon {
-    display: inline-block;
-    margin-left: 6px;
-    opacity: 0.2;
-    font-size: 10px;
-    transition: opacity 0.2s, transform 0.2s;
-  }
-  th.sortable.active { color: var(--primary); }
-  th.sortable.active .sort-icon { opacity: 1; }
-  th.sortable.active.desc .sort-icon { transform: rotate(180deg); }
-
-  /* Row Status Indicator */
   .row-status {
     display: inline-block;
     width: 6px;
@@ -201,13 +149,13 @@
     margin-right: 12px;
     background: var(--border);
     transition: all 0.3s;
+    flex-shrink: 0;
   }
   
-  /* Neon Glows for Status — 滿載改為紅色 */
   tr.good .row-status { background: var(--success); box-shadow: 0 0 8px var(--success); }
   tr.low .row-status { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
   tr.empty .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-  tr.full .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }  /* 滿載紅燈 */
+  tr.full .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
 
   .station-name {
     font-size: 14px;
@@ -218,42 +166,58 @@
     letter-spacing: 0.5px;
   }
 
-  /* Numbers */
-  .num {
-    font-size: 15px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.5px;
+  /* 精簡的單槓拖拽手柄 */
+  .drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 10px;
+    cursor: grab;
+    border-radius: 4px;
+    flex-shrink: 0;
+    transition: background 0.15s;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    position: relative;
   }
-  
+  .drag-handle::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--text-muted);
+    transition: background 0.15s;
+  }
+  .drag-handle:hover { background: var(--primary-glow); }
+  .drag-handle:hover::before { background: var(--primary); }
+  .drag-handle:active { cursor: grabbing; }
+
+  tr.dragging { opacity: 0.4; background: rgba(45, 212, 191, 0.08) !important; }
+  tr.drag-over td { border-top: 2px solid var(--primary); }
+
+  .num { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
   .num-regular { color: var(--text-muted); }
   .num-electric { color: var(--purple); text-shadow: 0 0 10px rgba(192, 132, 252, 0.3); }
   .num-space { color: var(--blue); }
 
-  /* 新增的進度條樣式 */
-  .progress-cell {
-    min-width: 120px;
-  }
-  .progress-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .progress-cell { min-width: 140px; }
+  .progress-wrapper { display: flex; align-items: center; gap: 8px; }
   .progress-track {
     flex: 1;
-    height: 8px;
+    height: 10px;
     background: rgba(255, 255, 255, 0.08);
-    border-radius: 4px;
+    border-radius: 5px;
     overflow: hidden;
     min-width: 60px;
+    display: flex;
   }
-  .progress-fill {
-    height: 100%;
-    width: 0%;
-    border-radius: 4px;
-    background: var(--primary);
-    transition: width 0.3s ease, background 0.3s ease;
-  }
+  .progress-segment { height: 100%; transition: width 0.3s ease; }
+  .progress-segment.regular { background: var(--success); }
+  .progress-segment.electric { background: var(--warning); }
   .progress-label {
     font-size: 12px;
     font-weight: 600;
@@ -280,7 +244,6 @@
   }
   .remove-btn:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
 
-  /* Modal Styles */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -345,7 +308,6 @@
     padding: 20px 24px;
   }
   
-  /* Search Container */
   .search-container { margin-bottom: 16px; }
   .search-container input {
     width: 100%;
@@ -366,12 +328,7 @@
     box-shadow: 0 0 0 2px var(--primary-glow);
   }
 
-  /* Scrollable Lists */
-  .scroll-area {
-    flex: 1;
-    overflow-y: auto;
-    padding-right: 4px;
-  }
+  .scroll-area { flex: 1; overflow-y: auto; padding-right: 4px; }
   
   .station-item {
     padding: 12px 16px;
@@ -391,18 +348,15 @@
   .station-item .status { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.5px; }
   .station-item .status.added { color: var(--primary); }
 
-  /* Scrollbar styling */
   .scroll-area::-webkit-scrollbar { width: 4px; }
   .scroll-area::-webkit-scrollbar-track { background: transparent; }
   .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
   .scroll-area::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
-  /* Responsive */
   @media(max-width: 768px) {
     header { align-items: flex-start; flex-direction: column; }
     .header-actions { width: 100%; justify-content: flex-end; }
     
-    /* Stack table on mobile */
     table, thead, tbody, th, td, tr { display: block; }
     th { display: none; }
     tr {
@@ -432,18 +386,27 @@
     td:first-child {
       margin-bottom: 8px;
       padding-bottom: 12px;
-      padding-right: 40px; /* 為右上角移除按鈕預留空間，避免文字被遮住 */
+      padding-right: 40px;
       border-bottom: 1px solid var(--border);
     }
     .remove-btn {
       position: absolute;
       top: 12px;
       right: 12px;
-      z-index: 1; /* 確保按鈕可點擊且不被文字覆蓋 */
+      z-index: 1;
     }
-    /* 進度條在手機上也可以正常顯示 */
     .progress-wrapper { width: 100%; }
     .progress-track { min-width: 40px; }
+
+    .drag-handle {
+      width: 26px;
+      height: 26px;
+      margin-right: 10px;
+    }
+    .drag-handle::before {
+      width: 16px;
+      height: 2px;
+    }
   }
 </style>
 </head>
@@ -468,19 +431,10 @@
     <table>
       <thead>
         <tr>
-          <th class="sortable" data-sort="name" onclick="handleSort('name')">
-            Station <span class="sort-icon">▼</span>
-          </th>
-          <th class="sortable" data-sort="regular" onclick="handleSort('regular')">
-            Regular <span class="sort-icon">▼</span>
-          </th>
-          <th class="sortable" data-sort="electric" onclick="handleSort('electric')">
-            Electric <span class="sort-icon">▼</span>
-          </th>
-          <th class="sortable" data-sort="spaces" onclick="handleSort('spaces')">
-            Spaces <span class="sort-icon">▼</span>
-          </th>
-          <!-- 新增進度條欄位（不可排序，純顯示） -->
+          <th>Station</th>
+          <th>Regular</th>
+          <th>Electric</th>
+          <th>Spaces</th>
           <th>Fill %</th>
           <th></th>
         </tr>
@@ -512,7 +466,6 @@
 </div>
 
 <script>
-// --- Configuration ---
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
 const STORAGE_KEY = "youbike_monitored_stations";
 
@@ -524,16 +477,16 @@ const DEFAULT_TARGETS = [
 let targets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [...DEFAULT_TARGETS];
 if (!Array.isArray(targets) || targets.length === 0) targets = [...DEFAULT_TARGETS];
 
-let allStations = [];
+// 全部站點快取（僅在新增 Modal 開啟或重置時載入）
+let stationCache = [];
+let allStationsLoaded = false;
+
+// 目前監控站點的最新資料（每次刷新時更新）
+let currentStationData = [];
+
 let currentFilter = "";
 
-// Sorting state — 移除 total，保留 regular, electric, spaces, name
-let currentSortKey = "name";
-let sortAscending = true;
-
 const $ = id => document.getElementById(id);
-
-// --- Helpers ---
 
 function normalize(s) {
   return String(s || "").replace(/台/g, "臺").replace(/[\s　]/g, "").replace(/[()（）]/g, "").toLowerCase();
@@ -590,43 +543,15 @@ function returnCount(station) {
   return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
 }
 
-// 計算總容量（用於進度條）：regular + electric + spaces
-function calculateCapacity(totalBikes, spaces) {
-  if (totalBikes === null || totalBikes === -1 || spaces === null || spaces === -1) return null;
-  return totalBikes + spaces;
-}
-
-// --- Sorting Logic ---
-
-function handleSort(key) {
-  if (currentSortKey === key) {
-    sortAscending = !sortAscending;
-  } else {
-    currentSortKey = key;
-    sortAscending = true;
-  }
-  updateSortIcons();
-  render(allStations);
-}
-
-function updateSortIcons() {
-  document.querySelectorAll('th.sortable').forEach(th => {
-    th.classList.remove('active', 'desc');
-    if (th.dataset.sort === currentSortKey) {
-      th.classList.add('active');
-      if (!sortAscending) th.classList.add('desc');
-    }
-  });
-}
-
-// --- Station Management ---
-
 function saveTargets() { localStorage.setItem(STORAGE_KEY, JSON.stringify(targets)); }
 
 function resetToDefault() {
   if (confirm("Are you sure you want to reset to the default 8 stations?")) {
     targets = [...DEFAULT_TARGETS];
     saveTargets();
+    // 清空快取，讓下次開啟 Modal 時重新抓取全部站點
+    stationCache = [];
+    allStationsLoaded = false;
     loadData();
   }
 }
@@ -634,19 +559,122 @@ function resetToDefault() {
 function removeStation(name) {
   targets = targets.filter(t => t !== name);
   saveTargets();
-  render(allStations); 
+  render(currentStationData);
 }
 
 function addStation(name) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  
   if (targets.some(t => normalize(t) === normalize(trimmed))) return;
-  
   targets.push(trimmed);
   saveTargets();
-  render(allStations);
+  // 立即用快取中的資料渲染，不需要再打 API
+  const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed));
+  if (station) {
+    // 把這筆資料加入 currentStationData（如果還沒有的話）
+    if (!currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed))) {
+      currentStationData.push(station);
+    }
+    render(currentStationData);
+  } else {
+    // 快取中沒有，直接刷新
+    loadData();
+  }
   updateStationListUI();
+}
+
+// --- 拖拽排序 ---
+
+let dragSrcIndex = null;
+
+function setupDragAndDrop(tbody) {
+  const rows = tbody.querySelectorAll("tr");
+  rows.forEach((row, index) => {
+    const handle = row.querySelector(".drag-handle");
+    if (!handle) return;
+
+    row.setAttribute("draggable", "false");
+    handle.setAttribute("draggable", "true");
+    handle.addEventListener("dragstart", (e) => {
+      dragSrcIndex = index;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", index);
+    });
+    handle.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dragSrcIndex === null || dragSrcIndex === index) return;
+      row.classList.add("drag-over");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-over");
+    });
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-over");
+      if (dragSrcIndex === null || dragSrcIndex === index) return;
+      moveTarget(dragSrcIndex, index);
+      dragSrcIndex = null;
+    });
+
+    setupTouchDrag(handle, row, index, tbody);
+  });
+}
+
+function setupTouchDrag(handle, row, startIndex, tbody) {
+  let touchStartY = 0;
+  let touchCurrentIndex = startIndex;
+  let isDragging = false;
+
+  handle.addEventListener("touchstart", (e) => {
+    touchStartY = e.touches[0].clientY;
+    touchCurrentIndex = startIndex;
+    isDragging = false;
+  }, { passive: true });
+
+  handle.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (Math.abs(e.touches[0].clientY - touchStartY) < 8 && !isDragging) return;
+    isDragging = true;
+    row.classList.add("dragging");
+
+    const touchY = e.touches[0].clientY;
+    const allRows = Array.from(tbody.querySelectorAll("tr"));
+    let targetIndex = touchCurrentIndex;
+    for (let i = 0; i < allRows.length; i++) {
+      const rect = allRows[i].getBoundingClientRect();
+      if (touchY >= rect.top && touchY <= rect.bottom) {
+        targetIndex = i;
+        break;
+      }
+    }
+    allRows.forEach((r, i) => {
+      r.classList.toggle("drag-over", i === targetIndex && i !== startIndex);
+    });
+    touchCurrentIndex = targetIndex;
+  }, { passive: false });
+
+  handle.addEventListener("touchend", () => {
+    if (isDragging && touchCurrentIndex !== startIndex) {
+      moveTarget(startIndex, touchCurrentIndex);
+    }
+    row.classList.remove("dragging");
+    tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
+    isDragging = false;
+  });
+}
+
+function moveTarget(fromIndex, toIndex) {
+  if (fromIndex === toIndex) return;
+  const moved = targets.splice(fromIndex, 1)[0];
+  targets.splice(toIndex, 0, moved);
+  saveTargets();
+  render(currentStationData);
 }
 
 // --- Main Dashboard Rendering ---
@@ -656,24 +684,33 @@ function render(results) {
   tbody.innerHTML = "";
   let found = 0;
 
-  const processedData = targets.map(name => {
+  const processedData = targets.map((name, index) => {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
 
     if (!station) {
-      return { name, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null };
+      return { name, index, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0 };
     }
 
     const counts = parseCounts(station);
     const bikes = counts.total;
     const spaces = returnCount(station);
+    const regular = counts.regular === null ? 0 : counts.regular;
+    const electric = counts.electric === null ? 0 : counts.electric;
     
-    // 計算進度條百分比：已借出的車輛數 / 總容量（車輛+空位）
     let progressPercent = null;
+    let regularPct = 0;
+    let electricPct = 0;
     if (bikes !== null && bikes !== -1 && spaces !== null && spaces !== -1) {
       const capacity = bikes + spaces;
       if (capacity > 0) {
-        // 這裡「滿載」指的是站點被腳踏車佔滿的比例（bikes / capacity）
         progressPercent = Math.min(100, Math.round((bikes / capacity) * 100));
+        regularPct = Math.min(100, (regular / capacity) * 100);
+        electricPct = Math.min(100, (electric / capacity) * 100);
+        if (regularPct + electricPct > 100) {
+          const scale = 100 / (regularPct + electricPct);
+          regularPct *= scale;
+          electricPct *= scale;
+        }
       } else {
         progressPercent = 0;
       }
@@ -681,38 +718,27 @@ function render(results) {
 
     return {
       name,
+      index,
       found: true,
-      total: bikes === null ? -1 : bikes,  // 僅用於內部狀態判斷，不再顯示
+      total: bikes === null ? -1 : bikes,
       regular: counts.regular === null ? -1 : counts.regular,
       electric: counts.electric === null ? -1 : counts.electric,
       spaces: spaces === null ? -1 : spaces,
       progress: progressPercent,
+      regularPct,
+      electricPct,
       station
     };
   });
 
-  processedData.sort((a, b) => {
-    if (!a.found && b.found) return 1;
-    if (a.found && !b.found) return -1;
-    if (!a.found && !b.found) return a.name.localeCompare(b.name);
-
-    let valA = a[currentSortKey];
-    let valB = b[currentSortKey];
-
-    if (currentSortKey === "name") {
-      return sortAscending ? valA.localeCompare(valB) : valB.localeCompare(valA);
-    } else {
-      if (valA === valB) return a.name.localeCompare(b.name); 
-      return sortAscending ? valA - valB : valB - valA;
-    }
-  });
-
   processedData.forEach(data => {
     const tr = document.createElement("tr");
+    tr.dataset.index = data.index;
     
     if (!data.found) {
       tr.innerHTML = `
         <td colspan="5" style="color: var(--danger); font-weight: 500; letter-spacing: 0.5px;">
+          <span class="drag-handle" title="Drag to reorder"></span>
           NOT FOUND: ${data.name}
         </td>
         <td>
@@ -727,10 +753,9 @@ function render(results) {
     const bikes = data.total === -1 ? null : data.total;
     const spaces = data.spaces === -1 ? null : data.spaces;
 
-    // 狀態列燈號：滿載改為紅色（使用 .full 類別，且樣式已改為紅燈）
     if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
     else if (bikes === 0) tr.classList.add("empty");
-    else if (spaces === 0) tr.classList.add("full");   // 滿載 → 紅燈
+    else if (spaces === 0) tr.classList.add("full");
     else if (bikes < 3) tr.classList.add("low");
     else tr.classList.add("good");
 
@@ -742,18 +767,17 @@ function render(results) {
       electricText = `<span class="num num-electric">${elecStr}</span>`;
     }
 
-    // 進度條 HTML：根據百分比決定顏色（綠→黃→紅）
     let progressHtml = '<span style="color:var(--text-muted);">--</span>';
     if (data.progress !== null) {
       const pct = data.progress;
-      let barColor = 'var(--success)';   // 預設綠色
-      if (pct >= 80) barColor = 'var(--danger)';      // 80% 以上紅色（接近滿載）
-      else if (pct >= 50) barColor = 'var(--warning)'; // 50% 以上黃色
+      const regPct = data.regularPct;
+      const elecPct = data.electricPct;
       
       progressHtml = `
         <div class="progress-wrapper">
           <div class="progress-track">
-            <div class="progress-fill" style="width: ${pct}%; background: ${barColor};"></div>
+            <div class="progress-segment regular" style="width: ${regPct}%;"></div>
+            <div class="progress-segment electric" style="width: ${elecPct}%;"></div>
           </div>
           <span class="progress-label">${pct}%</span>
         </div>
@@ -763,6 +787,7 @@ function render(results) {
     tr.innerHTML = `
       <td data-label="Station">
         <div class="station-name">
+          <span class="drag-handle" title="Drag to reorder"></span>
           <span class="row-status"></span>
           ${data.name}
         </div>
@@ -779,23 +804,40 @@ function render(results) {
     tbody.appendChild(tr);
   });
 
+  setupDragAndDrop(tbody);
+
   return found;
 }
 
 // --- Modal Logic ---
 
-function openAddModal() {
+async function openAddModal() {
   $("addModal").classList.add("active");
   $("searchInput").value = "";
   currentFilter = "";
-  
-  if (allStations.length === 0) {
-    $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading data...</div>';
+
+  // 如果快取為空，才去抓全部站點
+  if (!allStationsLoaded || stationCache.length === 0) {
+    $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
+    await loadAllStationsForModal();
   } else {
     updateStationListUI();
   }
   
   setTimeout(() => $("searchInput").focus(), 100);
+}
+
+async function loadAllStationsForModal() {
+  try {
+    const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    stationCache = flatten(data);
+    allStationsLoaded = true;
+    updateStationListUI();
+  } catch (error) {
+    $("stationList").innerHTML = `<div style="padding: 20px; text-align: center; color: var(--danger);">Failed to load: ${error.message}</div>`;
+  }
 }
 
 function closeModal(id) {
@@ -810,9 +852,12 @@ function updateStationListUI() {
   const listEl = $("stationList");
   listEl.innerHTML = "";
   
-  if (allStations.length === 0) return;
+  if (stationCache.length === 0) {
+    listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations loaded</div>';
+    return;
+  }
 
-  const filtered = allStations.filter(s => {
+  const filtered = stationCache.filter(s => {
     const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
     return name && normalize(name).includes(normalize(currentFilter));
   }).sort((a, b) => {
@@ -847,21 +892,17 @@ function filterStationList() {
   updateStationListUI();
 }
 
-// --- Global Keyboard Shortcuts ---
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key === "Esc") {
     closeModal("addModal");
   }
-
   if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
     const activeTag = document.activeElement.tagName;
-    if (activeTag !== "INPUT" && activeTag !== "TEXTAREA") {
+    if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
       loadData();
     }
   }
 });
-
-// --- Data Fetching ---
 
 async function loadData() {
   const button = $("refresh");
@@ -877,11 +918,17 @@ async function loadData() {
 
     const data = await response.json();
     const results = flatten(data);
-    allStations = results;
 
     if (!results.length) throw new Error("Returned data format does not match expectations");
 
-    const found = render(results);
+    // 只保留 targets 中的站點
+    const targetSet = new Set(targets.map(normalize));
+    currentStationData = results.filter(s => {
+      const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+      return name && targetSet.has(normalize(name));
+    });
+
+    const found = render(currentStationData);
     const now = new Date().toLocaleTimeString("en-US", { hour12: false });
 
     if (found === targets.length) {
@@ -890,8 +937,6 @@ async function loadData() {
       message.className = "error";
       message.textContent = `[WARN] Only found ${found} / ${targets.length} stations. Please check station names or API format.`;
     }
-    
-    if ($("addModal").classList.contains("active")) updateStationListUI();
 
   } catch (error) {
     message.className = "error";
@@ -901,11 +946,7 @@ async function loadData() {
   }
 }
 
-// --- Init ---
-updateSortIcons();
 loadData();
-
-// Auto-refresh every 30 seconds
 setInterval(loadData, 30 * 1000);
 </script>
 </body>

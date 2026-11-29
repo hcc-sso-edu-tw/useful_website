@@ -551,9 +551,9 @@
     tr {
       display: flex;
       align-items: center;
-      padding: 12px 16px;
+      padding: 10px 12px; /* 縮小 padding 讓間隙短一點 */
       border-bottom: 1px solid var(--border);
-      gap: 8px;
+      gap: 4px; /* 縮小欄位之間的間隙 */
     }
     
     td {
@@ -563,10 +563,9 @@
       text-align: left;
     }
     
-    /* 隱藏原本的 data-label */
     td::before { display: none; }
     
-    /* 第一欄：拖曳把手 + 站名 */
+    /* 第一欄：站名 (移除漢堡) */
     td:nth-child(1) {
       flex: 1;
       min-width: 0;
@@ -579,14 +578,14 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      display: block;
+      display: flex;
+      align-items: center;
       line-height: 1.2;
     }
 
+    /* 手機版隱藏漢堡把手 */
     .station-name .drag-handle {
-      display: inline-flex;
-      vertical-align: middle;
-      margin-right: 8px;
+      display: none !important;
     }
 
     .station-name .row-status {
@@ -598,13 +597,13 @@
     .station-name .edit-btn {
       display: inline-flex;
       vertical-align: middle;
-      margin-left: 4px;
+      margin-left: 2px;
       padding: 2px;
     }
 
     /* 數字欄位固定寬度對齊 */
     td:nth-child(2), td:nth-child(3), td:nth-child(4) {
-      width: 48px;
+      width: 40px; /* 稍微縮窄 */
       text-align: right;
       flex-shrink: 0;
     }
@@ -616,7 +615,7 @@
 
     /* 刪除按鈕 */
     td:nth-child(6) {
-      width: 32px;
+      width: 28px;
       flex-shrink: 0;
       text-align: right;
       margin: 0;
@@ -635,7 +634,6 @@
     }
 
     .mobile-arrows { display: none !important; }
-    .drag-handle { display: inline-flex !important; }
   }
 </style>
 </head>

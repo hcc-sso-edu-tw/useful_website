@@ -166,7 +166,7 @@
     letter-spacing: 0.5px;
   }
 
-  /* 精簡的單槓拖拽手柄 */
+  /* 拖拽手柄（桌面版單槓） */
   .drag-handle {
     display: inline-flex;
     align-items: center;
@@ -195,6 +195,34 @@
   .drag-handle:hover { background: var(--primary-glow); }
   .drag-handle:hover::before { background: var(--primary); }
   .drag-handle:active { cursor: grabbing; }
+
+  /* 手機版上下箭頭（預設隱藏，手機版顯示） */
+  .mobile-arrows {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    margin-right: 10px;
+    flex-shrink: 0;
+  }
+  .arrow-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-muted);
+    width: 24px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    padding: 0;
+    line-height: 1;
+  }
+  .arrow-btn:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-glow); }
+  .arrow-btn:active { transform: scale(0.95); }
+  .arrow-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
   tr.dragging { opacity: 0.4; background: rgba(45, 212, 191, 0.08) !important; }
   tr.drag-over td { border-top: 2px solid var(--primary); }
@@ -244,6 +272,7 @@
   }
   .remove-btn:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
 
+  /* Modal 通用 */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -353,6 +382,63 @@
   .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
   .scroll-area::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
+  /* 確認對話框 */
+  .confirm-box {
+    background: var(--panel-bg);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 380px;
+    border: 1px solid var(--border);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    animation: modalSlideUp 0.2s ease-out;
+  }
+  .confirm-header {
+    padding: 20px 24px 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .confirm-body {
+    padding: 12px 24px 20px;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .confirm-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 24px 20px;
+    justify-content: flex-end;
+  }
+  .confirm-actions .btn { min-width: 80px; }
+
+  /* Toast 提示 */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-main);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    z-index: 2000;
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: rgba(74, 222, 128, 0.4); }
+  .toast.error { border-color: var(--danger-border); color: var(--danger); }
+
   @media(max-width: 768px) {
     header { align-items: flex-start; flex-direction: column; }
     .header-actions { width: 100%; justify-content: flex-end; }
@@ -398,14 +484,14 @@
     .progress-wrapper { width: 100%; }
     .progress-track { min-width: 40px; }
 
-    .drag-handle {
-      width: 26px;
-      height: 26px;
-      margin-right: 10px;
-    }
-    .drag-handle::before {
-      width: 16px;
-      height: 2px;
+    /* 手機版：隱藏桌面拖拽手柄，顯示上下箭頭 */
+    .drag-handle { display: none !important; }
+    .mobile-arrows { display: flex; }
+
+    .arrow-btn {
+      width: 28px;
+      height: 22px;
+      font-size: 11px;
     }
   }
 </style>
@@ -419,7 +505,7 @@
       <div class="sub">Hsinchu County · Real-time Status</div>
     </div>
     <div class="header-actions">
-      <button class="btn btn-danger-outline" id="resetBtn" onclick="resetToDefault()" title="Reset to Default Stations">RESET</button>
+      <button class="btn btn-danger-outline" id="resetBtn" onclick="showResetConfirm()" title="Reset to Default Stations">RESET</button>
       <button class="btn btn-outline" id="refresh" onclick="loadData()" title="Refresh (Shortcut: R)">REFRESH</button>
       <button class="btn btn-icon" id="addStationBtn" onclick="openAddModal()" title="Add Station">+</button>
     </div>
@@ -465,6 +551,21 @@
   </div>
 </div>
 
+<!-- Reset Confirmation Modal -->
+<div class="modal-overlay" id="confirmModal" onclick="closeConfirmOnOverlay(event)">
+  <div class="confirm-box">
+    <div class="confirm-header" id="confirmTitle">Confirm</div>
+    <div class="confirm-body" id="confirmMessage">Are you sure?</div>
+    <div class="confirm-actions">
+      <button class="btn btn-outline" onclick="closeConfirm()">Cancel</button>
+      <button class="btn" id="confirmOkBtn" onclick="confirmAction()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
 <script>
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
 const STORAGE_KEY = "youbike_monitored_stations";
@@ -477,34 +578,61 @@ const DEFAULT_TARGETS = [
 let targets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [...DEFAULT_TARGETS];
 if (!Array.isArray(targets) || targets.length === 0) targets = [...DEFAULT_TARGETS];
 
-// 全部站點快取（僅在新增 Modal 開啟或重置時載入）
 let stationCache = [];
 let allStationsLoaded = false;
-
-// 目前監控站點的最新資料（每次刷新時更新）
 let currentStationData = [];
-
 let currentFilter = "";
+
+// 確認對話框狀態
+let pendingConfirmAction = null;
 
 const $ = id => document.getElementById(id);
 
+// --- Toast ---
+let toastTimer = null;
+function showToast(msg, type = "success") {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = "toast show " + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = "toast"; }, 2500);
+}
+
+// --- 自訂確認對話框 ---
+function showConfirm(title, message, onConfirm) {
+  $("confirmTitle").textContent = title;
+  $("confirmMessage").textContent = message;
+  pendingConfirmAction = onConfirm;
+  $("confirmModal").classList.add("active");
+}
+function closeConfirm() {
+  $("confirmModal").classList.remove("active");
+  pendingConfirmAction = null;
+}
+function confirmAction() {
+  const action = pendingConfirmAction;
+  closeConfirm();
+  if (action) action();
+}
+function closeConfirmOnOverlay(event) {
+  if (event.target === $("confirmModal")) closeConfirm();
+}
+
+// --- Helpers ---
 function normalize(s) {
   return String(s || "").replace(/台/g, "臺").replace(/[\s　]/g, "").replace(/[()（）]/g, "").toLowerCase();
 }
-
 function first(obj, keys) {
   for (const key of keys) {
     if (obj[key] !== undefined && obj[key] !== null && obj[key] !== "") return obj[key];
   }
   return undefined;
 }
-
 function number(value) {
   if (value === undefined || value === null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
-
 function flatten(data) {
   const result = [];
   const seen = new WeakSet();
@@ -521,7 +649,6 @@ function flatten(data) {
   walk(data);
   return result;
 }
-
 function parseCounts(station) {
   let regular = null, electric = null, total = null;
   const detail = station.available_spaces_detail;
@@ -538,55 +665,82 @@ function parseCounts(station) {
   }
   return { regular, electric, total };
 }
-
 function returnCount(station) {
   return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
 }
-
 function saveTargets() { localStorage.setItem(STORAGE_KEY, JSON.stringify(targets)); }
 
-function resetToDefault() {
-  if (confirm("Are you sure you want to reset to the default 8 stations?")) {
-    targets = [...DEFAULT_TARGETS];
-    saveTargets();
-    // 清空快取，讓下次開啟 Modal 時重新抓取全部站點
-    stationCache = [];
-    allStationsLoaded = false;
-    loadData();
-  }
+// --- 重置 ---
+function showResetConfirm() {
+  showConfirm(
+    "Reset Stations",
+    "Are you sure you want to reset to the default 8 stations? This will overwrite your current list.",
+    () => {
+      targets = [...DEFAULT_TARGETS];
+      saveTargets();
+      stationCache = [];
+      allStationsLoaded = false;
+      loadData();
+      showToast("Reset to default stations");
+    }
+  );
 }
 
+// --- 移除站點 ---
 function removeStation(name) {
-  targets = targets.filter(t => t !== name);
-  saveTargets();
-  render(currentStationData);
+  showConfirm(
+    "Remove Station",
+    `Remove "${name}" from your monitor list?`,
+    () => {
+      targets = targets.filter(t => t !== name);
+      saveTargets();
+      render(currentStationData);
+      showToast(`Removed "${name}"`);
+    }
+  );
 }
 
+// --- 新增站點 ---
 function addStation(name) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  if (targets.some(t => normalize(t) === normalize(trimmed))) return;
+  if (targets.some(t => normalize(t) === normalize(trimmed))) {
+    showToast("Station already added", "error");
+    return;
+  }
   targets.push(trimmed);
   saveTargets();
-  // 立即用快取中的資料渲染，不需要再打 API
   const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed));
   if (station) {
-    // 把這筆資料加入 currentStationData（如果還沒有的話）
     if (!currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed))) {
       currentStationData.push(station);
     }
     render(currentStationData);
   } else {
-    // 快取中沒有，直接刷新
     loadData();
   }
   updateStationListUI();
+  showToast(`Added "${trimmed}"`);
 }
 
-// --- 拖拽排序 ---
+// --- 上移 / 下移 ---
+function moveUp(index) {
+  if (index <= 0) return;
+  const moved = targets.splice(index, 1)[0];
+  targets.splice(index - 1, 0, moved);
+  saveTargets();
+  render(currentStationData);
+}
+function moveDown(index) {
+  if (index >= targets.length - 1) return;
+  const moved = targets.splice(index, 1)[0];
+  targets.splice(index + 1, 0, moved);
+  saveTargets();
+  render(currentStationData);
+}
 
+// --- 桌面版拖拽 ---
 let dragSrcIndex = null;
-
 function setupDragAndDrop(tbody) {
   const rows = tbody.querySelectorAll("tr");
   rows.forEach((row, index) => {
@@ -621,54 +775,8 @@ function setupDragAndDrop(tbody) {
       moveTarget(dragSrcIndex, index);
       dragSrcIndex = null;
     });
-
-    setupTouchDrag(handle, row, index, tbody);
   });
 }
-
-function setupTouchDrag(handle, row, startIndex, tbody) {
-  let touchStartY = 0;
-  let touchCurrentIndex = startIndex;
-  let isDragging = false;
-
-  handle.addEventListener("touchstart", (e) => {
-    touchStartY = e.touches[0].clientY;
-    touchCurrentIndex = startIndex;
-    isDragging = false;
-  }, { passive: true });
-
-  handle.addEventListener("touchmove", (e) => {
-    e.preventDefault();
-    if (Math.abs(e.touches[0].clientY - touchStartY) < 8 && !isDragging) return;
-    isDragging = true;
-    row.classList.add("dragging");
-
-    const touchY = e.touches[0].clientY;
-    const allRows = Array.from(tbody.querySelectorAll("tr"));
-    let targetIndex = touchCurrentIndex;
-    for (let i = 0; i < allRows.length; i++) {
-      const rect = allRows[i].getBoundingClientRect();
-      if (touchY >= rect.top && touchY <= rect.bottom) {
-        targetIndex = i;
-        break;
-      }
-    }
-    allRows.forEach((r, i) => {
-      r.classList.toggle("drag-over", i === targetIndex && i !== startIndex);
-    });
-    touchCurrentIndex = targetIndex;
-  }, { passive: false });
-
-  handle.addEventListener("touchend", () => {
-    if (isDragging && touchCurrentIndex !== startIndex) {
-      moveTarget(startIndex, touchCurrentIndex);
-    }
-    row.classList.remove("dragging");
-    tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
-    isDragging = false;
-  });
-}
-
 function moveTarget(fromIndex, toIndex) {
   if (fromIndex === toIndex) return;
   const moved = targets.splice(fromIndex, 1)[0];
@@ -677,8 +785,7 @@ function moveTarget(fromIndex, toIndex) {
   render(currentStationData);
 }
 
-// --- Main Dashboard Rendering ---
-
+// --- 主渲染 ---
 function render(results) {
   const tbody = $("tableBody");
   tbody.innerHTML = "";
@@ -686,11 +793,9 @@ function render(results) {
 
   const processedData = targets.map((name, index) => {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
-
     if (!station) {
       return { name, index, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0 };
     }
-
     const counts = parseCounts(station);
     const bikes = counts.total;
     const spaces = returnCount(station);
@@ -715,19 +820,13 @@ function render(results) {
         progressPercent = 0;
       }
     }
-
     return {
-      name,
-      index,
-      found: true,
+      name, index, found: true,
       total: bikes === null ? -1 : bikes,
       regular: counts.regular === null ? -1 : counts.regular,
       electric: counts.electric === null ? -1 : counts.electric,
       spaces: spaces === null ? -1 : spaces,
-      progress: progressPercent,
-      regularPct,
-      electricPct,
-      station
+      progress: progressPercent, regularPct, electricPct, station
     };
   });
 
@@ -738,8 +837,14 @@ function render(results) {
     if (!data.found) {
       tr.innerHTML = `
         <td colspan="5" style="color: var(--danger); font-weight: 500; letter-spacing: 0.5px;">
-          <span class="drag-handle" title="Drag to reorder"></span>
-          NOT FOUND: ${data.name}
+          <div class="station-name">
+            <span class="drag-handle" title="Drag to reorder"></span>
+            <div class="mobile-arrows">
+              <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
+              <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
+            </div>
+            NOT FOUND: ${data.name}
+          </div>
         </td>
         <td>
           <button class="remove-btn" onclick="removeStation('${data.name}')">&minus;</button>
@@ -772,7 +877,6 @@ function render(results) {
       const pct = data.progress;
       const regPct = data.regularPct;
       const elecPct = data.electricPct;
-      
       progressHtml = `
         <div class="progress-wrapper">
           <div class="progress-track">
@@ -788,6 +892,10 @@ function render(results) {
       <td data-label="Station">
         <div class="station-name">
           <span class="drag-handle" title="Drag to reorder"></span>
+          <div class="mobile-arrows">
+            <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
+            <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
+          </div>
           <span class="row-status"></span>
           ${data.name}
         </div>
@@ -800,33 +908,26 @@ function render(results) {
         <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">&minus;</button>
       </td>
     `;
-
     tbody.appendChild(tr);
   });
 
   setupDragAndDrop(tbody);
-
   return found;
 }
 
-// --- Modal Logic ---
-
+// --- Modal ---
 async function openAddModal() {
   $("addModal").classList.add("active");
   $("searchInput").value = "";
   currentFilter = "";
-
-  // 如果快取為空，才去抓全部站點
   if (!allStationsLoaded || stationCache.length === 0) {
     $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
     await loadAllStationsForModal();
   } else {
     updateStationListUI();
   }
-  
   setTimeout(() => $("searchInput").focus(), 100);
 }
-
 async function loadAllStationsForModal() {
   try {
     const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
@@ -839,24 +940,16 @@ async function loadAllStationsForModal() {
     $("stationList").innerHTML = `<div style="padding: 20px; text-align: center; color: var(--danger);">Failed to load: ${error.message}</div>`;
   }
 }
-
-function closeModal(id) {
-  $(id).classList.remove("active");
-}
-
-function closeModalOnOverlay(event, id) {
-  if (event.target === $(id)) closeModal(id);
-}
+function closeModal(id) { $(id).classList.remove("active"); }
+function closeModalOnOverlay(event, id) { if (event.target === $(id)) closeModal(id); }
 
 function updateStationListUI() {
   const listEl = $("stationList");
   listEl.innerHTML = "";
-  
   if (stationCache.length === 0) {
     listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations loaded</div>';
     return;
   }
-
   const filtered = stationCache.filter(s => {
     const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
     return name && normalize(name).includes(normalize(currentFilter));
@@ -865,28 +958,23 @@ function updateStationListUI() {
     const nameB = first(b, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
     return nameA.localeCompare(nameB);
   });
-
   if (filtered.length === 0) {
     listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations found</div>';
     return;
   }
-
   filtered.forEach(station => {
     const name = first(station, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
     const isAdded = targets.some(t => normalize(t) === normalize(name));
-    
     const item = document.createElement("div");
     item.className = `station-item ${isAdded ? 'selected' : ''}`;
     item.innerHTML = `
       <span class="name">${name}</span>
       <span class="status ${isAdded ? 'added' : ''}">${isAdded ? 'ADDED' : '+ ADD'}</span>
     `;
-    
     item.onclick = () => { if (!isAdded) addStation(name); };
     listEl.appendChild(item);
   });
 }
-
 function filterStationList() {
   currentFilter = $("searchInput").value;
   updateStationListUI();
@@ -895,6 +983,7 @@ function filterStationList() {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key === "Esc") {
     closeModal("addModal");
+    closeConfirm();
   }
   if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
     const activeTag = document.activeElement.tagName;
@@ -907,21 +996,16 @@ document.addEventListener("keydown", (event) => {
 async function loadData() {
   const button = $("refresh");
   const message = $("message");
-
   button.disabled = true;
   message.className = "";
   message.textContent = "Fetching YouBike official data...";
-
   try {
     const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
-
     const data = await response.json();
     const results = flatten(data);
-
     if (!results.length) throw new Error("Returned data format does not match expectations");
 
-    // 只保留 targets 中的站點
     const targetSet = new Set(targets.map(normalize));
     currentStationData = results.filter(s => {
       const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
@@ -937,7 +1021,6 @@ async function loadData() {
       message.className = "error";
       message.textContent = `[WARN] Only found ${found} / ${targets.length} stations. Please check station names or API format.`;
     }
-
   } catch (error) {
     message.className = "error";
     message.textContent = "[ERR] Unable to fetch official data: " + error.message;

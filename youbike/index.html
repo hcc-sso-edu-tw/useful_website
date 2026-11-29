@@ -20,8 +20,6 @@
     --danger-border: rgba(248, 113, 113, 0.3);
     --success: #4ade80;
     --warning: #fbbf24;
-    --blue: #60a5fa;
-    --purple: #c084fc;
     --space-bar: #334155;
     --inactive-bg: rgba(148, 163, 184, 0.06);
     --inactive-text: #64748b;
@@ -663,8 +661,6 @@
 
 <script>
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
-// 如果直接 fetch 遇到 CORS 問題，會自動替換為這個代理伺服器
-const CORS_PROXY = "https://api.allorigins.win/raw?url=";
 
 // 取得網址中的 ratio 參數（預設 30 秒）
 function getRatioFromURL() {
@@ -900,4 +896,381 @@ function addStation(name) {
     showToast("Station already added", "error");
     return;
   }
-  targets.push(trim
+  targets.push(trimmed);
+  saveTargets();
+  const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed));
+  if (station) {
+    if (!currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed))) {
+      currentStationData.push(station);
+    }
+    render(currentStationData);
+  } else {
+    loadData();
+  }
+  updateStationListUI();
+  showToast(`Added "${trimmed}"`);
+}
+
+function moveUp(index) {
+  if (index <= 0) return;
+  const moved = targets.splice(index, 1)[0];
+  targets.splice(index - 1, 0, moved);
+  saveTargets();
+  render(currentStationData);
+}
+function moveDown(index) {
+  if (index >= targets.length - 1) return;
+  const moved = targets.splice(index, 1)[0];
+  targets.splice(index + 1, 0, moved);
+  saveTargets();
+  render(currentStationData);
+}
+
+let dragSrcIndex = null;
+function setupDragAndDrop(tbody) {
+  const rows = tbody.querySelectorAll("tr");
+  rows.forEach((row, index) => {
+    const handle = row.querySelector(".drag-handle");
+    if (!handle) return;
+
+    row.setAttribute("draggable", "false");
+    handle.setAttribute("draggable", "true");
+    handle.addEventListener("dragstart", (e) => {
+      dragSrcIndex = index;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", index);
+    });
+    handle.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dragSrcIndex === null || dragSrcIndex === index) return;
+      row.classList.add("drag-over");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-over");
+    });
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-over");
+      if (dragSrcIndex === null || dragSrcIndex === index) return;
+      moveTarget(dragSrcIndex, index);
+      dragSrcIndex = null;
+    });
+  });
+}
+function moveTarget(fromIndex, toIndex) {
+  if (fromIndex === toIndex) return;
+  const moved = targets.splice(fromIndex, 1)[0];
+  targets.splice(toIndex, 0, moved);
+  saveTargets();
+  render(currentStationData);
+}
+
+function render(results) {
+  const tbody = $("tableBody");
+  tbody.innerHTML = "";
+  let found = 0;
+
+  if (targets.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="padding: 40px 24px; text-align: center; color: var(--text-muted); font-size: 14px; letter-spacing: 0.5px;">No stations monitored. Click the + button to add stations.</td></tr>`;
+    return 0;
+  }
+
+  const processedData = targets.map((name, index) => {
+    const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
+    if (!station) {
+      return { name, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0, spacePct: 0 };
+    }
+    const counts = parseCounts(station);
+    const bikes = counts.total;
+    const spaces = returnCount(station);
+    const regular = counts.regular === null ? 0 : counts.regular;
+    const electric = counts.electric === null ? 0 : counts.electric;
+    
+    let progressPercent = null;
+    let regularPct = 0;
+    let electricPct = 0;
+    let spacePct = 0;
+    if (bikes !== null && bikes !== -1 && spaces !== null && spaces !== -1) {
+      const capacity = bikes + spaces;
+      if (capacity > 0) {
+        progressPercent = Math.min(100, Math.round((bikes / capacity) * 100));
+        regularPct = Math.min(100, (regular / capacity) * 100);
+        electricPct = Math.min(100, (electric / capacity) * 100);
+        spacePct = Math.min(100, (spaces / capacity) * 100);
+        const totalPct = regularPct + electricPct + spacePct;
+        if (totalPct > 0) {
+          regularPct = (regularPct / totalPct) * 100;
+          electricPct = (electricPct / totalPct) * 100;
+          spacePct = (spacePct / totalPct) * 100;
+        }
+      } else {
+        progressPercent = 0;
+      }
+    }
+    return {
+      name, index, found: true,
+      active: isActive(station),
+      total: bikes === null ? -1 : bikes,
+      regular: counts.regular === null ? -1 : counts.regular,
+      electric: counts.electric === null ? -1 : counts.electric,
+      spaces: spaces === null ? -1 : spaces,
+      progress: progressPercent, regularPct, electricPct, spacePct, station
+    };
+  });
+
+  processedData.forEach(data => {
+    const tr = document.createElement("tr");
+    tr.dataset.index = data.index;
+    
+    if (!data.found) {
+      tr.innerHTML = `
+        <td colspan="5" style="color: var(--danger); font-weight: 500; letter-spacing: 0.5px;">
+          <div class="station-name">
+            <span class="drag-handle" title="Drag to reorder"><span></span></span>
+            <div class="mobile-arrows">
+              <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
+              <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
+            </div>
+            NOT FOUND: ${data.name}
+          </div>
+        </td>
+        <td>
+          <button class="remove-btn" onclick="removeStation('${data.name}')">➖</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    found++;
+
+    if (!data.active) {
+      tr.classList.add("inactive");
+    } else {
+      const bikes = data.total === -1 ? null : data.total;
+      const spaces = data.spaces === -1 ? null : data.spaces;
+      if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
+      else if (bikes === 0) tr.classList.add("empty");
+      else if (spaces === 0) tr.classList.add("full");
+      else if (bikes < 3) tr.classList.add("low");
+      else tr.classList.add("good");
+    }
+
+    const regStr = data.regular === -1 ? null : data.regular;
+    const elecStr = data.electric === -1 ? null : data.electric;
+    const spacesVal = data.spaces === -1 ? null : data.spaces;
+    
+    let electricText = data.electric > 0 
+      ? `<span class="num num-electric">${data.electric}</span>` 
+      : (data.electric === 0 ? `<span class="num num-electric num-zero">0</span>` : `<span class="num" style="color:var(--text-muted);">--</span>`);
+
+    let progressHtml = '<span style="color:var(--text-muted);">--</span>';
+    if (data.progress !== null) {
+      progressHtml = `
+        <div class="progress-wrapper">
+          <div class="progress-track">
+            <div class="progress-segment regular" style="width: ${data.regularPct}%;"></div>
+            <div class="progress-segment electric" style="width: ${data.electricPct}%;"></div>
+            <div class="progress-segment space" style="width: ${data.spacePct}%;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    tr.innerHTML = `
+      <td data-label="Station">
+        <div class="station-name">
+          <span class="drag-handle" title="Drag to reorder"><span></span></span>
+          <div class="mobile-arrows">
+            <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
+            <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
+          </div>
+          <span class="row-status"></span>
+          ${data.name}
+          ${!data.active ? '<span style="margin-left:8px;font-size:10px;font-weight:600;letter-spacing:0.5px;color:var(--inactive-text);border:1px solid var(--inactive-border);padding:2px 6px;border-radius:4px;">非營運</span>' : ''}
+        </div>
+      </td>
+      <td data-label="Regular">${numHtml(regStr, 'num-regular')}</td>
+      <td data-label="Electric">${electricText}</td>
+      <td data-label="Spaces">${numHtml(spacesVal, 'num-space')}</td>
+      <td data-label="Fill" class="progress-cell">${progressHtml}</td>
+      <td>
+        <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">➖</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  setupDragAndDrop(tbody);
+  return found;
+}
+
+function updateMessage() {
+  const message = $("message");
+  if (targets.length === 0) {
+    message.className = "";
+    message.textContent = "No stations monitored. Click + to add stations.";
+    return;
+  }
+}
+
+async function openAddModal() {
+  $("addModal").classList.add("active");
+  $("searchInput").value = "";
+  $("bulkInput").value = "";
+  currentFilter = "";
+  if (!allStationsLoaded || stationCache.length === 0) {
+    $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
+    await loadAllStationsForModal();
+  } else {
+    updateStationListUI();
+  }
+  setTimeout(() => $("searchInput").focus(), 100);
+}
+async function loadAllStationsForModal() {
+  try {
+    const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    stationCache = flatten(data);
+    allStationsLoaded = true;
+    updateStationListUI();
+  } catch (error) {
+    $("stationList").innerHTML = `<div style="padding: 20px; text-align: center; color: var(--danger);">Failed to load: ${error.message}</div>`;
+  }
+}
+function closeModal(id) { $(id).classList.remove("active"); }
+function closeModalOnOverlay(event, id) { if (event.target === $(id)) closeModal(id); }
+
+function updateStationListUI() {
+  const listEl = $("stationList");
+  listEl.innerHTML = "";
+  if (stationCache.length === 0) {
+    listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations loaded</div>';
+    return;
+  }
+  const filtered = stationCache.filter(s => {
+    const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+    return name && normalize(name).includes(normalize(currentFilter));
+  }).sort((a, b) => {
+    const nameA = first(a, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+    const nameB = first(b, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+    return nameA.localeCompare(nameB);
+  });
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations found</div>';
+    return;
+  }
+  filtered.forEach(station => {
+    const name = first(station, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+    const isAdded = targets.some(t => normalize(t) === normalize(name));
+    const item = document.createElement("div");
+    item.className = `station-item ${isAdded ? 'selected' : ''}`;
+    item.innerHTML = `
+      <span class="name">${name}</span>
+      <span class="status ${isAdded ? 'added' : ''}">${isAdded ? 'ADDED' : '+ ADD'}</span>
+    `;
+    item.onclick = () => { if (!isAdded) addStation(name); };
+    listEl.appendChild(item);
+  });
+}
+function filterStationList() {
+  currentFilter = $("searchInput").value;
+  updateStationListUI();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" || event.key === "Esc") {
+    closeModal("addModal");
+    closeConfirm();
+    return;
+  }
+
+  if (event.key === "Enter" && $("confirmModal").classList.contains("active")) {
+    event.preventDefault();
+    confirmAction();
+    return;
+  }
+
+  if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    const activeTag = document.activeElement.tagName;
+    if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
+      loadData();
+    }
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  const bulkInput = $("bulkInput");
+  if (bulkInput) {
+    bulkInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        addBulkStations();
+      }
+    });
+  }
+});
+
+async function loadData() {
+  if (targets.length === 0) {
+    currentStationData = [];
+    render([]);
+    $("message").className = "";
+    $("message").textContent = "No stations monitored. Click + to add stations.";
+    return;
+  }
+
+  const button = $("refresh");
+  const message = $("message");
+  button.disabled = true;
+  message.className = "";
+  message.textContent = "Fetching YouBike official data...";
+  try {
+    const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const results = flatten(data);
+    if (!results.length) throw new Error("Returned data format does not match expectations");
+
+    const targetSet = new Set(targets.map(normalize));
+    currentStationData = results.filter(s => {
+      const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
+      return name && targetSet.has(normalize(name));
+    });
+
+    const found = render(currentStationData);
+    const now = new Date().toLocaleTimeString("en-US", { hour12: false });
+
+    if (found === targets.length) {
+      message.textContent = `[OK] Update successful | ${found} / ${targets.length} stations | Time: ${now}`;
+    } else {
+      message.className = "error";
+      message.textContent = `[WARN] Only found ${found} / ${targets.length} stations. Please check station names or API format.`;
+    }
+  } catch (error) {
+    message.className = "error";
+    message.textContent = "[ERR] Unable to fetch official data: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// 設定自動刷新計時器
+function startRefreshTimer() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadData, refreshRatio * 1000);
+}
+
+// 初始化
+loadData();
+startRefreshTimer();
+</script>
+</body>
+</html>

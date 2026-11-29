@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link href="youbike.png" rel="apple-touch-icon" type="image/png">
 <title>YouBike Live Monitor</title>
 <style>
   :root {
@@ -588,7 +587,7 @@
       <div class="sub">Hsinchu County · Real-time Status</div>
     </div>
     <div class="header-actions">
-      <button class="btn btn-danger-outline" id="resetBtn" onclick="showResetConfirm()" title="Reset to Default Stations">RESET</button>
+      <button class="btn btn-danger-outline" id="resetBtn" onclick="showResetConfirm()" title="Clear all stations">RESET</button>
       <button class="btn btn-outline" id="refresh" onclick="loadData()" title="Refresh (Shortcut: R)">REFRESH</button>
       <button class="btn btn-icon" id="addStationBtn" onclick="openAddModal()" title="Add Station">+</button>
     </div>
@@ -661,13 +660,45 @@
 
 <script>
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
-const STORAGE_KEY = "youbike_monitored_stations";
 
-// 預設為空陣列（不預設任何站點）
-const DEFAULT_TARGETS = [];
+// --- 網址參數管理 ---
+// 網址格式：?station=地點一+地點二+地點三
+// 注意：URLSearchParams 會將 "+" 解碼為空格，因此必須直接解析原始 search 字串
+function getTargetsFromURL() {
+  const search = window.location.search;
+  // 移除開頭的 "?"
+  const query = search.startsWith("?") ? search.substring(1) : search;
+  // 找出 station= 後面的值（到下一個 & 為止）
+  const match = query.match(/(?:^|&)station=([^&]*)/);
+  if (!match || !match[1]) return [];
+  const raw = match[1];
+  // 以 "+" 切割，然後個別 decodeURIComponent
+  return raw
+    .split("+")
+    .map(s => {
+      try { return decodeURIComponent(s.trim()); }
+      catch { return s.trim(); }
+    })
+    .filter(s => s.length > 0);
+}
 
-let targets = JSON.parse(localStorage.getItem(STORAGE_KEY));
-if (!Array.isArray(targets)) targets = [...DEFAULT_TARGETS];
+function syncTargetsToURL() {
+  // 保留其他既有參數，只更新 station
+  const search = window.location.search;
+  const query = search.startsWith("?") ? search.substring(1) : search;
+  const pairs = query.split("&").filter(p => p && !p.startsWith("station="));
+  
+  if (targets.length > 0) {
+    const stationValue = targets.map(t => encodeURIComponent(t)).join("+");
+    pairs.push("station=" + stationValue);
+  }
+  
+  const newSearch = pairs.join("&");
+  const newUrl = window.location.pathname + (newSearch ? "?" + newSearch : "") + window.location.hash;
+  history.replaceState(null, "", newUrl);
+}
+
+let targets = getTargetsFromURL();
 
 let stationCache = [];
 let allStationsLoaded = false;
@@ -772,7 +803,9 @@ function parseCounts(station) {
 function returnCount(station) {
   return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
 }
-function saveTargets() { localStorage.setItem(STORAGE_KEY, JSON.stringify(targets)); }
+
+// 取代原本的 saveTargets()：改為同步到網址
+function saveTargets() { syncTargetsToURL(); }
 
 // 數值轉 HTML：0 顯示紅色，null 顯示 "--"
 function numHtml(val, className) {
@@ -849,7 +882,7 @@ function addBulkStations() {
 function showResetConfirm() {
   showConfirm(
     "Reset Stations",
-    "Are you sure you want to clear all monitored stations? This will remove every station from your list.",
+    "Are you sure you want to clear all monitored stations? This will remove every station from the list and URL.",
     () => {
       targets = [];
       saveTargets();

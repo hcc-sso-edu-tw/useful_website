@@ -203,11 +203,11 @@
     transition: all 0.3s;
   }
   
-  /* Neon Glows for Status */
+  /* Neon Glows for Status — 滿載改為紅色 */
   tr.good .row-status { background: var(--success); box-shadow: 0 0 8px var(--success); }
   tr.low .row-status { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
   tr.empty .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-  tr.full .row-status { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  tr.full .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }  /* 滿載紅燈 */
 
   .station-name {
     font-size: 14px;
@@ -226,10 +226,43 @@
     letter-spacing: 0.5px;
   }
   
-  .num-total { color: var(--text-main); }
   .num-regular { color: var(--text-muted); }
   .num-electric { color: var(--purple); text-shadow: 0 0 10px rgba(192, 132, 252, 0.3); }
   .num-space { color: var(--blue); }
+
+  /* 新增的進度條樣式 */
+  .progress-cell {
+    min-width: 120px;
+  }
+  .progress-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .progress-track {
+    flex: 1;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    overflow: hidden;
+    min-width: 60px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 4px;
+    background: var(--primary);
+    transition: width 0.3s ease, background 0.3s ease;
+  }
+  .progress-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 36px;
+    text-align: right;
+    letter-spacing: 0.3px;
+  }
 
   .remove-btn {
     background: transparent;
@@ -406,6 +439,9 @@
       top: 12px;
       right: 12px;
     }
+    /* 進度條在手機上也可以正常顯示 */
+    .progress-wrapper { width: 100%; }
+    .progress-track { min-width: 40px; }
   }
 </style>
 </head>
@@ -433,9 +469,6 @@
           <th class="sortable" data-sort="name" onclick="handleSort('name')">
             Station <span class="sort-icon">▼</span>
           </th>
-          <th class="sortable" data-sort="total" onclick="handleSort('total')">
-            Total <span class="sort-icon">▼</span>
-          </th>
           <th class="sortable" data-sort="regular" onclick="handleSort('regular')">
             Regular <span class="sort-icon">▼</span>
           </th>
@@ -445,6 +478,8 @@
           <th class="sortable" data-sort="spaces" onclick="handleSort('spaces')">
             Spaces <span class="sort-icon">▼</span>
           </th>
+          <!-- 新增進度條欄位（不可排序，純顯示） -->
+          <th>Fill %</th>
           <th></th>
         </tr>
       </thead>
@@ -490,7 +525,7 @@ if (!Array.isArray(targets) || targets.length === 0) targets = [...DEFAULT_TARGE
 let allStations = [];
 let currentFilter = "";
 
-// Sorting state
+// Sorting state — 移除 total，保留 regular, electric, spaces, name
 let currentSortKey = "name";
 let sortAscending = true;
 
@@ -551,6 +586,12 @@ function parseCounts(station) {
 
 function returnCount(station) {
   return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
+}
+
+// 計算總容量（用於進度條）：regular + electric + spaces
+function calculateCapacity(totalBikes, spaces) {
+  if (totalBikes === null || totalBikes === -1 || spaces === null || spaces === -1) return null;
+  return totalBikes + spaces;
 }
 
 // --- Sorting Logic ---
@@ -617,20 +658,33 @@ function render(results) {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
 
     if (!station) {
-      return { name, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null };
+      return { name, found: false, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null };
     }
 
     const counts = parseCounts(station);
     const bikes = counts.total;
     const spaces = returnCount(station);
     
+    // 計算進度條百分比：已借出的車輛數 / 總容量（車輛+空位）
+    let progressPercent = null;
+    if (bikes !== null && bikes !== -1 && spaces !== null && spaces !== -1) {
+      const capacity = bikes + spaces;
+      if (capacity > 0) {
+        // 這裡「滿載」指的是站點被腳踏車佔滿的比例（bikes / capacity）
+        progressPercent = Math.min(100, Math.round((bikes / capacity) * 100));
+      } else {
+        progressPercent = 0;
+      }
+    }
+
     return {
       name,
       found: true,
-      total: bikes === null ? -1 : bikes,
+      total: bikes === null ? -1 : bikes,  // 僅用於內部狀態判斷，不再顯示
       regular: counts.regular === null ? -1 : counts.regular,
       electric: counts.electric === null ? -1 : counts.electric,
       spaces: spaces === null ? -1 : spaces,
+      progress: progressPercent,
       station
     };
   });
@@ -671,9 +725,10 @@ function render(results) {
     const bikes = data.total === -1 ? null : data.total;
     const spaces = data.spaces === -1 ? null : data.spaces;
 
+    // 狀態列燈號：滿載改為紅色（使用 .full 類別，且樣式已改為紅燈）
     if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
     else if (bikes === 0) tr.classList.add("empty");
-    else if (spaces === 0) tr.classList.add("full"); 
+    else if (spaces === 0) tr.classList.add("full");   // 滿載 → 紅燈
     else if (bikes < 3) tr.classList.add("low");
     else tr.classList.add("good");
 
@@ -685,6 +740,24 @@ function render(results) {
       electricText = `<span class="num num-electric">${elecStr}</span>`;
     }
 
+    // 進度條 HTML：根據百分比決定顏色（綠→黃→紅）
+    let progressHtml = '<span style="color:var(--text-muted);">--</span>';
+    if (data.progress !== null) {
+      const pct = data.progress;
+      let barColor = 'var(--success)';   // 預設綠色
+      if (pct >= 80) barColor = 'var(--danger)';      // 80% 以上紅色（接近滿載）
+      else if (pct >= 50) barColor = 'var(--warning)'; // 50% 以上黃色
+      
+      progressHtml = `
+        <div class="progress-wrapper">
+          <div class="progress-track">
+            <div class="progress-fill" style="width: ${pct}%; background: ${barColor};"></div>
+          </div>
+          <span class="progress-label">${pct}%</span>
+        </div>
+      `;
+    }
+
     tr.innerHTML = `
       <td data-label="Station">
         <div class="station-name">
@@ -692,10 +765,10 @@ function render(results) {
           ${data.name}
         </div>
       </td>
-      <td data-label="Total"><span class="num num-total">${bikes === null ? "--" : bikes}</span></td>
       <td data-label="Regular"><span class="num num-regular">${regStr}</span></td>
       <td data-label="Electric">${electricText}</td>
       <td data-label="Spaces"><span class="num num-space">${spaces === null ? "--" : spaces}</span></td>
+      <td data-label="Fill %" class="progress-cell">${progressHtml}</td>
       <td>
         <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">&minus;</button>
       </td>

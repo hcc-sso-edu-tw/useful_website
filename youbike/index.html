@@ -541,62 +541,101 @@
   .toast.success { border-color: rgba(74, 222, 128, 0.4); }
   .toast.error { border-color: var(--danger-border); color: var(--danger); }
 
+  /* 手機版：單行表格排版 */
   @media(max-width: 768px) {
     header { align-items: flex-start; flex-direction: column; }
     .header-actions { width: 100%; justify-content: flex-end; }
     
-    table, thead, tbody, th, td, tr { display: block; }
     th { display: none; }
-    tr {
-      padding: 16px;
-      border-bottom: 1px solid var(--border);
-      position: relative;
-    }
-    td {
-      border: none;
-      padding: 6px 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    td::before {
-      content: attr(data-label);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-    td:first-child, td:last-child { padding: 6px 0; text-align: left; }
-    th:first-child, td:first-child { padding-left: 0; }
-    th:last-child, td:last-child { padding-right: 0; }
     
-    td:first-child {
-      margin-bottom: 8px;
-      padding-bottom: 12px;
-      padding-right: 40px;
+    tr {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
+      gap: 8px;
     }
+    
+    td {
+      display: block;
+      border: none;
+      padding: 0;
+      text-align: left;
+    }
+    
+    /* 隱藏原本的 data-label */
+    td::before { display: none; }
+    
+    /* 第一欄：拖曳把手 + 站名 */
+    td:nth-child(1) {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: none;
+    }
+    
+    .station-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+      line-height: 1.2;
+    }
+
+    .station-name .drag-handle {
+      display: inline-flex;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    .station-name .row-status {
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .station-name .edit-btn {
+      display: inline-flex;
+      vertical-align: middle;
+      margin-left: 4px;
+      padding: 2px;
+    }
+
+    /* 數字欄位固定寬度對齊 */
+    td:nth-child(2), td:nth-child(3), td:nth-child(4) {
+      width: 48px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* 隱藏手機版的 Fill 欄位 */
+    td:nth-child(5) {
+      display: none;
+    }
+
+    /* 刪除按鈕 */
+    td:nth-child(6) {
+      width: 32px;
+      flex-shrink: 0;
+      text-align: right;
+      margin: 0;
+    }
+
     .remove-btn {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      z-index: 1;
-    }
-    .progress-wrapper { width: 100%; }
-    .progress-track { min-width: 40px; }
-
-    .drag-handle { display: none !important; }
-    .mobile-arrows { display: flex; }
-
-    .arrow-btn {
+      margin: 0;
       width: 28px;
-      height: 22px;
-      font-size: 11px;
+      height: 28px;
+      border: none;
+      background: transparent;
+    }
+    
+    .remove-btn:hover {
+      background: var(--danger-bg);
     }
 
-    .bulk-add-actions { flex-direction: column; }
-    .bulk-add-actions .btn { width: 100%; }
+    .mobile-arrows { display: none !important; }
+    .drag-handle { display: inline-flex !important; }
   }
 </style>
 </head>

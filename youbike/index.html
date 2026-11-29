@@ -239,6 +239,24 @@
   .drag-handle:hover span { background-color: var(--primary); }
   .drag-handle:active { cursor: grabbing; }
 
+  /* 自訂名稱用的鉛筆按鈕 */
+  .edit-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    margin-left: 8px;
+    border-radius: 4px;
+    transition: all 0.2s;
+    opacity: 0.5;
+  }
+  .edit-btn:hover { color: var(--primary); opacity: 1; background: var(--primary-glow); }
+  .edit-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
   .mobile-arrows {
     display: none;
     flex-direction: column;
@@ -644,6 +662,20 @@
   </div>
 </div>
 
+<!-- Edit Custom Name Modal -->
+<div class="modal-overlay" id="editNameModal" onclick="closeModalOnOverlay(event, 'editNameModal')">
+  <div class="confirm-box">
+    <div class="confirm-header" id="editNameTitle">Rename Station</div>
+    <div class="confirm-body" style="padding-bottom: 12px;">
+      <input type="text" id="customNameInput" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; background: rgba(15, 23, 42, 0.6); color: var(--text-main);" placeholder="Enter custom name (leave blank to reset)">
+    </div>
+    <div class="confirm-actions">
+      <button class="btn btn-outline" onclick="closeModal('editNameModal')">Cancel</button>
+      <button class="btn" onclick="saveCustomName()">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- Reset Confirmation Modal -->
 <div class="modal-overlay" id="confirmModal" onclick="closeConfirmOnOverlay(event)">
   <div class="confirm-box">
@@ -662,16 +694,17 @@
 <script>
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
 
-// 取得網址中的 ratio 參數（預設 30 秒）
-function getRatioFromURL() {
+// 取得網址中的 rate 參數（預設 30 秒）
+function getRateFromURL() {
   const search = window.location.search;
   const query = search.startsWith("?") ? search.substring(1) : search;
-  const match = query.match(/(?:^|&)ratio=([^&]*)/);
+  const match = query.match(/(?:^|&)rate=([^&]*)/);
   if (!match || !match[1]) return 30;
   const val = Number(match[1]);
   return (Number.isFinite(val) && val > 0) ? val : 30;
 }
 
+// 解析 station 參數，支援 [官方名稱|自訂名稱] 格式
 function getTargetsFromURL() {
   const search = window.location.search;
   const query = search.startsWith("?") ? search.substring(1) : search;
@@ -681,10 +714,16 @@ function getTargetsFromURL() {
   return raw
     .split("+")
     .map(s => {
-      try { return decodeURIComponent(s.trim()); }
-      catch { return s.trim(); }
+      try {
+        let decoded = decodeURIComponent(s.trim());
+        if (decoded.includes("|")) {
+          const parts = decoded.split("|");
+          return { official: parts[0], custom: parts[1] };
+        }
+        return { official: decoded, custom: "" };
+      } catch { return null; }
     })
-    .filter(s => s.length > 0);
+    .filter(s => s && s.official);
 }
 
 function syncTargetsToURL() {
@@ -693,7 +732,10 @@ function syncTargetsToURL() {
   const pairs = query.split("&").filter(p => p && !p.startsWith("station="));
   
   if (targets.length > 0) {
-    const stationValue = targets.map(t => encodeURIComponent(t)).join("+");
+    const stationValue = targets.map(t => {
+      const val = t.custom ? `${t.official}|${t.custom}` : t.official;
+      return encodeURIComponent(val);
+    }).join("+");
     pairs.push("station=" + stationValue);
   }
   
@@ -703,7 +745,7 @@ function syncTargetsToURL() {
 }
 
 let targets = getTargetsFromURL();
-let refreshRatio = getRatioFromURL();
+let refreshRate = getRateFromURL();
 let refreshTimer = null;
 
 let stationCache = [];
@@ -712,6 +754,7 @@ let currentStationData = [];
 let currentFilter = "";
 
 let pendingConfirmAction = null;
+let editingStationOfficialName = null;
 
 const $ = id => document.getElementById(id);
 
@@ -743,6 +786,38 @@ function confirmAction() {
 function closeConfirmOnOverlay(event) {
   if (event.target === $("confirmModal")) closeConfirm();
 }
+
+// 編輯自訂名稱
+function openEditNameModal(officialName, currentCustomName) {
+  editingStationOfficialName = officialName;
+  $("editNameTitle").textContent = "Rename: " + officialName;
+  $("customNameInput").value = currentCustomName || "";
+  $("editNameModal").classList.add("active");
+  setTimeout(() => $("customNameInput").focus(), 100);
+}
+
+function saveCustomName() {
+  if (!editingStationOfficialName) return;
+  const newName = $("customNameInput").value.trim();
+  const target = targets.find(t => t.official === editingStationOfficialName);
+  if (target) {
+    target.custom = newName;
+    saveTargets();
+    render(currentStationData);
+    showToast(newName ? `Renamed to "${newName}"` : "Reset to official name");
+  }
+  closeModal("editNameModal");
+  editingStationOfficialName = null;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const customNameInput = $("customNameInput");
+  if (customNameInput) {
+    customNameInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") saveCustomName();
+    });
+  }
+});
 
 function normalize(s) {
   return String(s || "").replace(/台/g, "臺").replace(/[\s　]/g, "").replace(/[()（）]/g, "").toLowerCase();
@@ -842,11 +917,11 @@ function addBulkStations() {
   let added = 0;
   let skipped = 0;
   names.forEach(name => {
-    if (targets.some(t => normalize(t) === normalize(name))) {
+    if (targets.some(t => normalize(t.official) === normalize(name))) {
       skipped++;
       return;
     }
-    targets.push(name);
+    targets.push({ official: name, custom: "" });
     added++;
   });
 
@@ -876,15 +951,15 @@ function addBulkStations() {
   }
 }
 
-function removeStation(name) {
+function removeStation(officialName) {
   showConfirm(
     "Remove Station",
-    `Remove "${name}" from your monitor list?`,
+    `Remove "${officialName}" from your monitor list?`,
     () => {
-      targets = targets.filter(t => t !== name);
+      targets = targets.filter(t => t.official !== officialName);
       saveTargets();
       render(currentStationData);
-      showToast(`Removed "${name}"`);
+      showToast(`Removed "${officialName}"`);
     }
   );
 }
@@ -892,11 +967,11 @@ function removeStation(name) {
 function addStation(name) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  if (targets.some(t => normalize(t) === normalize(trimmed))) {
+  if (targets.some(t => normalize(t.official) === normalize(trimmed))) {
     showToast("Station already added", "error");
     return;
   }
-  targets.push(trimmed);
+  targets.push({ official: trimmed, custom: "" });
   saveTargets();
   const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed));
   if (station) {
@@ -981,10 +1056,11 @@ function render(results) {
     return 0;
   }
 
-  const processedData = targets.map((name, index) => {
-    const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
+  const processedData = targets.map((t, index) => {
+    const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(t.official));
+    
     if (!station) {
-      return { name, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0, spacePct: 0 };
+      return { target: t, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0, spacePct: 0 };
     }
     const counts = parseCounts(station);
     const bikes = counts.total;
@@ -1014,7 +1090,7 @@ function render(results) {
       }
     }
     return {
-      name, index, found: true,
+      target: t, index, found: true,
       active: isActive(station),
       total: bikes === null ? -1 : bikes,
       regular: counts.regular === null ? -1 : counts.regular,
@@ -1037,11 +1113,11 @@ function render(results) {
               <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
               <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
             </div>
-            NOT FOUND: ${data.name}
+            NOT FOUND: ${data.target.custom || data.target.official}
           </div>
         </td>
         <td>
-          <button class="remove-btn" onclick="removeStation('${data.name}')">➖</button>
+          <button class="remove-btn" onclick="removeStation('${data.target.official}')">➖</button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -1083,6 +1159,9 @@ function render(results) {
       `;
     }
 
+    const displayName = data.target.custom || data.target.official;
+    const editBtnHtml = `<button class="edit-btn" onclick="event.stopPropagation(); openEditNameModal('${data.target.official}', '${data.target.custom}')" title="Rename"><svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>`;
+
     tr.innerHTML = `
       <td data-label="Station">
         <div class="station-name">
@@ -1092,7 +1171,8 @@ function render(results) {
             <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
           </div>
           <span class="row-status"></span>
-          ${data.name}
+          ${displayName}
+          ${editBtnHtml}
           ${!data.active ? '<span style="margin-left:8px;font-size:10px;font-weight:600;letter-spacing:0.5px;color:var(--inactive-text);border:1px solid var(--inactive-border);padding:2px 6px;border-radius:4px;">非營運</span>' : ''}
         </div>
       </td>
@@ -1101,7 +1181,7 @@ function render(results) {
       <td data-label="Spaces">${numHtml(spacesVal, 'num-space')}</td>
       <td data-label="Fill" class="progress-cell">${progressHtml}</td>
       <td>
-        <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">➖</button>
+        <button class="remove-btn" onclick="removeStation('${data.target.official}')" title="Remove">➖</button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -1169,7 +1249,7 @@ function updateStationListUI() {
   }
   filtered.forEach(station => {
     const name = first(station, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-    const isAdded = targets.some(t => normalize(t) === normalize(name));
+    const isAdded = targets.some(t => normalize(t.official) === normalize(name));
     const item = document.createElement("div");
     item.className = `station-item ${isAdded ? 'selected' : ''}`;
     item.innerHTML = `
@@ -1188,6 +1268,7 @@ function filterStationList() {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key === "Esc") {
     closeModal("addModal");
+    closeModal("editNameModal");
     closeConfirm();
     return;
   }
@@ -1239,7 +1320,7 @@ async function loadData() {
     const results = flatten(data);
     if (!results.length) throw new Error("Returned data format does not match expectations");
 
-    const targetSet = new Set(targets.map(normalize));
+    const targetSet = new Set(targets.map(t => normalize(t.official)));
     currentStationData = results.filter(s => {
       const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
       return name && targetSet.has(normalize(name));
@@ -1265,7 +1346,7 @@ async function loadData() {
 // 設定自動刷新計時器
 function startRefreshTimer() {
   if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = setInterval(loadData, refreshRatio * 1000);
+  refreshTimer = setInterval(loadData, refreshRate * 1000);
 }
 
 // 初始化

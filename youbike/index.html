@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link href="youbike.png" rel="apple-touch-icon" type="image/png">
 <title>YouBike Live Monitor</title>
 <style>
   :root {
@@ -85,21 +84,21 @@
   
   .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border); }
   .btn-outline:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--text-muted); box-shadow: none; }
-  
-  .btn-danger-outline { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
-  .btn-danger-outline:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); box-shadow: none; }
-  
+
+  /* 使用 SVG 完美置中的「＋」按鈕 */
   .btn-icon {
-    padding: 10px;
-    border-radius: 8px;
-    width: 40px;
-    height: 40px;
+    padding: 0;
+    border-radius: 12px;
+    width: 42px;
+    height: 42px;
     background: transparent;
     color: var(--primary);
-    border: 1px solid var(--primary);
-    font-size: 20px;
-    font-weight: 400;
+    border: 1.5px solid var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
+  .btn-icon svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .btn-icon:hover { background: var(--primary-glow); box-shadow: 0 0 15px var(--primary-glow); }
 
   #message {
@@ -178,6 +177,7 @@
   }
   tr.inactive .remove-btn {
     color: var(--inactive-text) !important;
+    border-color: var(--inactive-border) !important;
   }
 
   .row-status {
@@ -205,13 +205,14 @@
     letter-spacing: 0.5px;
   }
 
+  /* 俐落的幾何方塊拖曳把手 */
   .drag-handle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin-right: 10px;
+    width: 16px;
+    height: 16px;
+    margin-right: 12px;
     cursor: grab;
     border-radius: 4px;
     flex-shrink: 0;
@@ -219,20 +220,11 @@
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
-    position: relative;
+    background: var(--border);
+    border: 1px solid transparent;
   }
-  .drag-handle::before {
-    content: "";
-    display: block;
-    width: 14px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--text-muted);
-    transition: background 0.15s;
-  }
-  .drag-handle:hover { background: var(--primary-glow); }
-  .drag-handle:hover::before { background: var(--primary); }
-  .drag-handle:active { cursor: grabbing; }
+  .drag-handle:hover { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 8px var(--primary-glow); }
+  .drag-handle:active { cursor: grabbing; background: var(--primary-hover); }
 
   .mobile-arrows {
     display: none;
@@ -271,7 +263,7 @@
   .num-zero { color: var(--danger); text-shadow: 0 0 10px rgba(248, 113, 113, 0.3); }
 
   .progress-cell { min-width: 160px; }
-  .progress-wrapper { display: flex; align-items: center; gap: 8px; }
+  .progress-wrapper { display: flex; align-items: center; }
   .progress-track {
     flex: 1;
     height: 10px;
@@ -285,31 +277,28 @@
   .progress-segment.regular { background: var(--success); }
   .progress-segment.electric { background: var(--warning); }
   .progress-segment.space { background: var(--space-bar); }
-  .progress-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    min-width: 36px;
-    text-align: right;
-    letter-spacing: 0.3px;
-  }
 
+  /* 使用 SVG 完美置中的「－」按鈕 */
   .remove-btn {
     background: transparent;
     color: var(--text-muted);
-    border: 1px solid transparent;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    font-size: 16px;
+    border: 1px solid var(--border);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     transition: all 0.2s;
+    padding: 0;
   }
-  .remove-btn:hover { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+  .remove-btn svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .remove-btn:hover { 
+    background: var(--danger-bg); 
+    color: var(--danger); 
+    border-color: var(--danger-border); 
+  }
 
   .modal-overlay {
     display: none;
@@ -588,9 +577,10 @@
       <div class="sub">Hsinchu County · Real-time Status</div>
     </div>
     <div class="header-actions">
-      <button class="btn btn-danger-outline" id="resetBtn" onclick="showResetConfirm()" title="Clear all stations">RESET</button>
       <button class="btn btn-outline" id="refresh" onclick="loadData()" title="Refresh (Shortcut: R)">REFRESH</button>
-      <button class="btn btn-icon" id="addStationBtn" onclick="openAddModal()" title="Add Station">+</button>
+      <button class="btn btn-icon" id="addStationBtn" onclick="openAddModal()" title="Add Station">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
     </div>
   </header>
 
@@ -604,7 +594,7 @@
           <th>Regular</th>
           <th>Electric</th>
           <th>Spaces</th>
-          <th>Fill %</th>
+          <th>Fill</th>
           <th></th>
         </tr>
       </thead>
@@ -624,7 +614,6 @@
       <button class="close-btn" onclick="closeModal('addModal')">×</button>
     </div>
     <div class="modal-body">
-      <!-- 多站點快速輸入（預設空白） -->
       <div class="bulk-add-section">
         <label for="bulkInput">Quick add multiple stations</label>
         <textarea id="bulkInput" placeholder="Station names separated by newline, comma, 、, semicolon, or space"></textarea>
@@ -662,18 +651,12 @@
 <script>
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
 
-// --- 網址參數管理 ---
-// 網址格式：?station=地點一+地點二+地點三
-// 注意：URLSearchParams 會將 "+" 解碼為空格，因此必須直接解析原始 search 字串
 function getTargetsFromURL() {
   const search = window.location.search;
-  // 移除開頭的 "?"
   const query = search.startsWith("?") ? search.substring(1) : search;
-  // 找出 station= 後面的值（到下一個 & 為止）
   const match = query.match(/(?:^|&)station=([^&]*)/);
   if (!match || !match[1]) return [];
   const raw = match[1];
-  // 以 "+" 切割，然後個別 decodeURIComponent
   return raw
     .split("+")
     .map(s => {
@@ -684,7 +667,6 @@ function getTargetsFromURL() {
 }
 
 function syncTargetsToURL() {
-  // 保留其他既有參數，只更新 station
   const search = window.location.search;
   const query = search.startsWith("?") ? search.substring(1) : search;
   const pairs = query.split("&").filter(p => p && !p.startsWith("station="));
@@ -710,7 +692,6 @@ let pendingConfirmAction = null;
 
 const $ = id => document.getElementById(id);
 
-// --- Toast ---
 let toastTimer = null;
 function showToast(msg, type = "success") {
   const el = $("toast");
@@ -720,13 +701,11 @@ function showToast(msg, type = "success") {
   toastTimer = setTimeout(() => { el.className = "toast"; }, 2500);
 }
 
-// --- 自訂確認對話框 ---
 function showConfirm(title, message, onConfirm) {
   $("confirmTitle").textContent = title;
   $("confirmMessage").textContent = message;
   pendingConfirmAction = onConfirm;
   $("confirmModal").classList.add("active");
-  // 讓 Confirm 按鈕取得焦點，方便按 Enter 直接確認
   setTimeout(() => { $("confirmOkBtn").focus(); }, 0);
 }
 function closeConfirm() {
@@ -742,7 +721,6 @@ function closeConfirmOnOverlay(event) {
   if (event.target === $("confirmModal")) closeConfirm();
 }
 
-// --- Helpers ---
 function normalize(s) {
   return String(s || "").replace(/台/g, "臺").replace(/[\s　]/g, "").replace(/[()（）]/g, "").toLowerCase();
 }
@@ -805,10 +783,8 @@ function returnCount(station) {
   return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
 }
 
-// 取代原本的 saveTargets()：改為同步到網址
 function saveTargets() { syncTargetsToURL(); }
 
-// 數值轉 HTML：0 顯示紅色，null 顯示 "--"
 function numHtml(val, className) {
   if (val === null || val === undefined || val === -1) {
     return `<span class="num ${className}" style="color:var(--text-muted);">--</span>`;
@@ -819,7 +795,6 @@ function numHtml(val, className) {
   return `<span class="num ${className}">${val}</span>`;
 }
 
-// --- 批量新增站點 ---
 function clearBulkInput() {
   $("bulkInput").value = "";
   $("bulkInput").focus();
@@ -831,7 +806,6 @@ function addBulkStations() {
     showToast("Please enter at least one station name", "error");
     return;
   }
-  // 支援換行、逗號、頓號、分號、以及空格分隔
   const names = raw
     .split(/[\n\r,，、;；\s]+/)
     .map(s => s.trim())
@@ -879,25 +853,6 @@ function addBulkStations() {
   }
 }
 
-// --- 重置 ---
-function showResetConfirm() {
-  showConfirm(
-    "Reset Stations",
-    "Are you sure you want to clear all monitored stations? This will remove every station from the list and URL.",
-    () => {
-      targets = [];
-      saveTargets();
-      stationCache = [];
-      allStationsLoaded = false;
-      currentStationData = [];
-      render([]);
-      updateMessage();
-      showToast("All stations cleared");
-    }
-  );
-}
-
-// --- 移除站點 ---
 function removeStation(name) {
   showConfirm(
     "Remove Station",
@@ -911,7 +866,6 @@ function removeStation(name) {
   );
 }
 
-// --- 新增單一站點 ---
 function addStation(name) {
   const trimmed = name.trim();
   if (!trimmed) return;
@@ -934,7 +888,6 @@ function addStation(name) {
   showToast(`Added "${trimmed}"`);
 }
 
-// --- 上移 / 下移 ---
 function moveUp(index) {
   if (index <= 0) return;
   const moved = targets.splice(index, 1)[0];
@@ -950,7 +903,6 @@ function moveDown(index) {
   render(currentStationData);
 }
 
-// --- 桌面版拖拽 ---
 let dragSrcIndex = null;
 function setupDragAndDrop(tbody) {
   const rows = tbody.querySelectorAll("tr");
@@ -996,7 +948,6 @@ function moveTarget(fromIndex, toIndex) {
   render(currentStationData);
 }
 
-// --- 主渲染 ---
 function render(results) {
   const tbody = $("tableBody");
   tbody.innerHTML = "";
@@ -1067,7 +1018,9 @@ function render(results) {
           </div>
         </td>
         <td>
-          <button class="remove-btn" onclick="removeStation('${data.name}')">&minus;</button>
+          <button class="remove-btn" onclick="removeStation('${data.name}')">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14"/></svg>
+          </button>
         </td>
       `;
       tbody.appendChild(tr);
@@ -1098,7 +1051,6 @@ function render(results) {
 
     let progressHtml = '<span style="color:var(--text-muted);">--</span>';
     if (data.progress !== null) {
-      const pct = data.progress;
       progressHtml = `
         <div class="progress-wrapper">
           <div class="progress-track">
@@ -1106,7 +1058,6 @@ function render(results) {
             <div class="progress-segment electric" style="width: ${data.electricPct}%;"></div>
             <div class="progress-segment space" style="width: ${data.spacePct}%;"></div>
           </div>
-          <span class="progress-label">${pct}%</span>
         </div>
       `;
     }
@@ -1127,9 +1078,11 @@ function render(results) {
       <td data-label="Regular">${numHtml(regStr, 'num-regular')}</td>
       <td data-label="Electric">${electricText}</td>
       <td data-label="Spaces">${numHtml(spacesVal, 'num-space')}</td>
-      <td data-label="Fill %" class="progress-cell">${progressHtml}</td>
+      <td data-label="Fill" class="progress-cell">${progressHtml}</td>
       <td>
-        <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">&minus;</button>
+        <button class="remove-btn" onclick="removeStation('${data.name}')" title="Remove">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14"/></svg>
+        </button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -1146,14 +1099,12 @@ function updateMessage() {
     message.textContent = "No stations monitored. Click + to add stations.";
     return;
   }
-  // 若已有資料，保留上次的更新訊息；此處僅在空列表時使用
 }
 
-// --- Modal ---
 async function openAddModal() {
   $("addModal").classList.add("active");
   $("searchInput").value = "";
-  $("bulkInput").value = "";   // 預設空白
+  $("bulkInput").value = "";
   currentFilter = "";
   if (!allStationsLoaded || stationCache.length === 0) {
     $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
@@ -1215,23 +1166,19 @@ function filterStationList() {
   updateStationListUI();
 }
 
-// --- 全域鍵盤事件 ---
 document.addEventListener("keydown", (event) => {
-  // Esc：關閉 Modal 與 Confirm
   if (event.key === "Escape" || event.key === "Esc") {
     closeModal("addModal");
     closeConfirm();
     return;
   }
 
-  // Enter：確認對話框開啟時，Enter 等同點擊 Confirm
   if (event.key === "Enter" && $("confirmModal").classList.contains("active")) {
     event.preventDefault();
     confirmAction();
     return;
   }
 
-  // R：重新整理（排除輸入框內）
   if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
     const activeTag = document.activeElement.tagName;
     if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
@@ -1240,7 +1187,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// --- 批量輸入框：Enter 直接 Add All，Shift+Enter 換行 ---
 document.addEventListener("DOMContentLoaded", () => {
   const bulkInput = $("bulkInput");
   if (bulkInput) {

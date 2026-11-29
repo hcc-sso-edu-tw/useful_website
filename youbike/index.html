@@ -21,7 +21,7 @@
     --warning: #fbbf24;
     --blue: #60a5fa;
     --purple: #c084fc;
-    --space-bar: #334155;   /* 進度條空位區段：更暗 */
+    --space-bar: #334155;
     --inactive-bg: rgba(148, 163, 184, 0.06);
     --inactive-text: #64748b;
     --inactive-border: rgba(148, 163, 184, 0.15);
@@ -394,6 +394,51 @@
     box-shadow: 0 0 0 2px var(--primary-glow);
   }
 
+  .bulk-add-section {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 8px;
+    margin-bottom: 16px;
+  }
+  .bulk-add-section label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .bulk-add-section textarea {
+    width: 100%;
+    min-height: 72px;
+    resize: vertical;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s;
+    background: rgba(15, 23, 42, 0.6);
+    color: var(--text-main);
+    letter-spacing: 0.5px;
+    line-height: 1.6;
+  }
+  .bulk-add-section textarea::placeholder { color: var(--text-muted); }
+  .bulk-add-section textarea:focus {
+    border-color: var(--primary);
+    background: rgba(15, 23, 42, 0.9);
+    box-shadow: 0 0 0 2px var(--primary-glow);
+  }
+  .bulk-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .bulk-add-actions .btn { padding: 8px 14px; font-size: 12px; }
+
   .scroll-area { flex: 1; overflow-y: auto; padding-right: 4px; }
   
   .station-item {
@@ -527,6 +572,9 @@
       height: 22px;
       font-size: 11px;
     }
+
+    .bulk-add-actions { flex-direction: column; }
+    .bulk-add-actions .btn { width: 100%; }
   }
 </style>
 </head>
@@ -575,6 +623,16 @@
       <button class="close-btn" onclick="closeModal('addModal')">×</button>
     </div>
     <div class="modal-body">
+      <!-- 多站點快速輸入（預設空白） -->
+      <div class="bulk-add-section">
+        <label for="bulkInput">Quick add multiple stations</label>
+        <textarea id="bulkInput" placeholder="Station names separated by newline, comma, 、, semicolon, or space"></textarea>
+        <div class="bulk-add-actions">
+          <button class="btn btn-outline" onclick="clearBulkInput()">Clear</button>
+          <button class="btn" onclick="addBulkStations()">Add All</button>
+        </div>
+      </div>
+
       <div class="search-container">
         <input type="text" id="searchInput" placeholder="Search station name..." oninput="filterStationList()" autocomplete="off">
       </div>
@@ -604,13 +662,11 @@
 const API = "https://apis.youbike.com.tw/json/station-yb2.json";
 const STORAGE_KEY = "youbike_monitored_stations";
 
-const DEFAULT_TARGETS = [
-  "昌益科技產發園區", "新瓦屋客家文化保存區", "嘉豐五路復興三路口",
-  "東興國中", "文興路二段高鐵二路口", "臺鐵六家車站", "臺鐵六家車站(二)", "高鐵新竹站"
-];
+// 預設為空陣列（不預設任何站點）
+const DEFAULT_TARGETS = [];
 
-let targets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [...DEFAULT_TARGETS];
-if (!Array.isArray(targets) || targets.length === 0) targets = [...DEFAULT_TARGETS];
+let targets = JSON.parse(localStorage.getItem(STORAGE_KEY));
+if (!Array.isArray(targets)) targets = [...DEFAULT_TARGETS];
 
 let stationCache = [];
 let allStationsLoaded = false;
@@ -637,6 +693,8 @@ function showConfirm(title, message, onConfirm) {
   $("confirmMessage").textContent = message;
   pendingConfirmAction = onConfirm;
   $("confirmModal").classList.add("active");
+  // 讓 Confirm 按鈕取得焦點，方便按 Enter 直接確認
+  setTimeout(() => { $("confirmOkBtn").focus(); }, 0);
 }
 function closeConfirm() {
   $("confirmModal").classList.remove("active");
@@ -726,18 +784,80 @@ function numHtml(val, className) {
   return `<span class="num ${className}">${val}</span>`;
 }
 
+// --- 批量新增站點 ---
+function clearBulkInput() {
+  $("bulkInput").value = "";
+  $("bulkInput").focus();
+}
+
+function addBulkStations() {
+  const raw = $("bulkInput").value;
+  if (!raw.trim()) {
+    showToast("Please enter at least one station name", "error");
+    return;
+  }
+  // 支援換行、逗號、頓號、分號、以及空格分隔
+  const names = raw
+    .split(/[\n\r,，、;；\s]+/)
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+
+  if (names.length === 0) {
+    showToast("No valid station names found", "error");
+    return;
+  }
+
+  let added = 0;
+  let skipped = 0;
+  names.forEach(name => {
+    if (targets.some(t => normalize(t) === normalize(name))) {
+      skipped++;
+      return;
+    }
+    targets.push(name);
+    added++;
+  });
+
+  if (added > 0) {
+    saveTargets();
+    names.forEach(name => {
+      const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
+      if (station && !currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name))) {
+        currentStationData.push(station);
+      }
+    });
+    render(currentStationData);
+    updateStationListUI();
+  }
+
+  let msg = `Added ${added} station${added !== 1 ? 's' : ''}`;
+  if (skipped > 0) msg += ` (${skipped} already existed)`;
+  showToast(msg, added > 0 ? "success" : "error");
+
+  if (added > 0) $("bulkInput").value = "";
+
+  const missingCount = names.filter(name => 
+    !stationCache.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name))
+  ).length;
+  if (missingCount > 0 || !allStationsLoaded) {
+    loadData();
+  }
+}
+
 // --- 重置 ---
 function showResetConfirm() {
   showConfirm(
     "Reset Stations",
-    "Are you sure you want to reset to the default 8 stations? This will overwrite your current list.",
+    "Are you sure you want to clear all monitored stations? This will remove every station from your list.",
     () => {
-      targets = [...DEFAULT_TARGETS];
+      targets = [];
       saveTargets();
       stationCache = [];
       allStationsLoaded = false;
-      loadData();
-      showToast("Reset to default stations");
+      currentStationData = [];
+      render([]);
+      updateMessage();
+      showToast("All stations cleared");
     }
   );
 }
@@ -756,7 +876,7 @@ function removeStation(name) {
   );
 }
 
-// --- 新增站點 ---
+// --- 新增單一站點 ---
 function addStation(name) {
   const trimmed = name.trim();
   if (!trimmed) return;
@@ -846,6 +966,11 @@ function render(results) {
   const tbody = $("tableBody");
   tbody.innerHTML = "";
   let found = 0;
+
+  if (targets.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="padding: 40px 24px; text-align: center; color: var(--text-muted); font-size: 14px; letter-spacing: 0.5px;">No stations monitored. Click the + button to add stations.</td></tr>`;
+    return 0;
+  }
 
   const processedData = targets.map((name, index) => {
     const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
@@ -979,10 +1104,21 @@ function render(results) {
   return found;
 }
 
+function updateMessage() {
+  const message = $("message");
+  if (targets.length === 0) {
+    message.className = "";
+    message.textContent = "No stations monitored. Click + to add stations.";
+    return;
+  }
+  // 若已有資料，保留上次的更新訊息；此處僅在空列表時使用
+}
+
 // --- Modal ---
 async function openAddModal() {
   $("addModal").classList.add("active");
   $("searchInput").value = "";
+  $("bulkInput").value = "";   // 預設空白
   currentFilter = "";
   if (!allStationsLoaded || stationCache.length === 0) {
     $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
@@ -1044,11 +1180,23 @@ function filterStationList() {
   updateStationListUI();
 }
 
+// --- 全域鍵盤事件 ---
 document.addEventListener("keydown", (event) => {
+  // Esc：關閉 Modal 與 Confirm
   if (event.key === "Escape" || event.key === "Esc") {
     closeModal("addModal");
     closeConfirm();
+    return;
   }
+
+  // Enter：確認對話框開啟時，Enter 等同點擊 Confirm
+  if (event.key === "Enter" && $("confirmModal").classList.contains("active")) {
+    event.preventDefault();
+    confirmAction();
+    return;
+  }
+
+  // R：重新整理（排除輸入框內）
   if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
     const activeTag = document.activeElement.tagName;
     if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
@@ -1057,7 +1205,28 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// --- 批量輸入框：Enter 直接 Add All，Shift+Enter 換行 ---
+document.addEventListener("DOMContentLoaded", () => {
+  const bulkInput = $("bulkInput");
+  if (bulkInput) {
+    bulkInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        addBulkStations();
+      }
+    });
+  }
+});
+
 async function loadData() {
+  if (targets.length === 0) {
+    currentStationData = [];
+    render([]);
+    $("message").className = "";
+    $("message").textContent = "No stations monitored. Click + to add stations.";
+    return;
+  }
+
   const button = $("refresh");
   const message = $("message");
   button.disabled = true;

@@ -1,1 +1,516 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>YouBike</title><link href="youbike.png" rel="apple-touch-icon" type="image/png"><style>html{font-size:clamp(12px,1.8vw,48px);-webkit-text-size-adjust:100%;touch-action:manipulation}body{font:1rem/1.45 -apple-system,"Noto Sans TC",sans-serif;background:#3a3a3a;color:#f2f2f2;margin:0;padding:.4em .6em}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.2em}h1{font-size:1.2em;margin:0}button{background:#4a4a4a;color:#f2f2f2;border:1px solid #666;border-radius:.4em;padding:.1em .5em;cursor:pointer;font:inherit;font-size:.8em}button:disabled{opacity:.3}#msg{color:#bbb;font-size:.75em;margin-bottom:.3em}table{width:100%;border-collapse:collapse;font-size:.85em}th{color:#bbb;font-weight:400;font-size:.75em}th,td{text-align:right;padding:.3em .2em;border-bottom:1px solid #555;white-space:nowrap}th:first-child,td:first-child{text-align:left}td:last-child{white-space:nowrap}.n{cursor:pointer}.dot{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;background:#4ade80}.low .dot{background:#fbbf24}.empty .dot,.full .dot,.miss .dot{background:#f87171}.off{opacity:.4}.h{display:inline-block;width:.7em;height:.55em;margin-right:.3em;vertical-align:middle;cursor:grab;background:repeating-linear-gradient(#bbb 0 .12em,transparent .12em .24em)}.mob{display:none}tr.drag{opacity:.4}tr.over td{box-shadow:inset 0 2px #2dd4bf}.bar{display:flex;height:.35em;width:5em;margin-left:auto;background:#555;border-radius:.2em;overflow:hidden}.bar i{display:block;height:100%}.r{background:#2dd4bf}.e{background:#fbbf24}.s{background:#777}@media(max-width:520px){.fill{display:none}}@media(max-width:520px),(pointer:coarse){.h{display:none}.mob{display:inline}}dialog{background:#444;color:#f2f2f2;border:1px solid #666;border-radius:.5em;width:min(26em,92vw);font-size:.8rem}dialog button{font-size:.85rem}@media(max-width:520px),(pointer:coarse){header button,dialog button{font-size:1.2rem;padding:.35em .9em}}dialog::backdrop{background:#0006}input{width:100%;box-sizing:border-box;padding:.4em;background:#333;color:#f2f2f2;border:1px solid #666;border-radius:.4em;font:inherit;font-size:16px}#list{max-height:50vh;overflow:auto;margin:.5em 0;word-break:break-all}#list div{padding:.4em .3em;border-bottom:1px solid #555;cursor:pointer}#list .added{opacity:.4}#list mark{background:none;color:#2dd4bf;font-weight:700}#list .more{color:#2dd4bf;text-align:center}</style></head><body><header><h1>YouBike</h1><div><button id="rf" onclick="load(true)" title="Refresh (R)">Refresh</button><button onclick="openAdd()" title="Add station">Add</button></div></header><div id="msg"></div><table><thead><tr><th>Station</th><th>Reg</th><th>Elec</th><th>Spc</th><th class="fill">Fill</th><th></th></tr></thead><tbody id="tb"></tbody></table><dialog id="dlg"><input id="q" placeholder="Search nearby stations" oninput="shown = 100; showList(true)" autocomplete="off"><div id="list"></div><button onclick="$('dlg').close()">Close</button></dialog><script>const API="https://apis.youbike.com.tw/tw2/parkingInfo";const NAMES="https://apis.youbike.com.tw/json/station-yb2.json";const $=id=>document.getElementById(id);const raw=k=>(location.search.match(new RegExp("[?&]"+k+"=([^&]*)"))||[])[1];const rate=Math.max(10,+raw("r")||30);let names={};let idx={};let live={};let targets=(raw("s")||"").split("+").filter(Boolean).map(s=>{try{const[o,c]=decodeURIComponent(s).split("|");return{official:o,custom:c||""}}catch{return null}}).filter(Boolean);function save(){const p=location.search.slice(1).split("&").filter(x=>x&&!x.startsWith("s="));if(targets.length)p.push("s="+targets.map(t=>encodeURIComponent(t.custom?t.official+"|"+t.custom:t.official)).join("+"));history.replaceState(null,"",location.pathname+(p.length?"?"+p.join("&"):""))}const N=s=>String(s||"").replace(/台/g,"臺").replace(/[\s\u3000()（）]/g,"").toLowerCase();const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));const num=v=>(v===undefined||v===null||v===""||!Number.isFinite(+v))?null:+v;const noOf=s=>s.station_no||s.sno;function flat(d,out=[]){if(d&&typeof d==="object"){if(!Array.isArray(d)&&noOf(d))out.push(d);Object.values(d).forEach(v=>flat(v,out))}return out}async function loadNames(){if(!Object.keys(names).length){try{const c=JSON.parse(localStorage.getItem("yb_names2")||"null");if(c&&Date.now()-c.t<6048e5)names=c.n}catch{}}if(!Object.keys(names).length){const r=await fetch(NAMES,{cache:"no-store"});if(!r.ok)throw new Error("station list HTTP "+r.status);const n={};flat(await r.json()).forEach(s=>{const v=s.name_tw||s.station_name||s.sna||s.name;if(v)n[noOf(s)]={n:v,la:num(s.lat),lo:num(s.lng)}});if(!Object.keys(n).length)throw new Error("no stations found in station list");names=n;try{localStorage.setItem("yb_names2",JSON.stringify({t:Date.now(),n}))}catch{}}idx={};for(const k in names)idx[N(names[k].n)]=k}const dist=(a,b)=>{const r=Math.PI/180,R=6371e3;return R*Math.hypot((b.lo-a.lo)*r*Math.cos(a.la*r),(b.la-a.la)*r)};async function ask(g){const st=names[g.a];if(st.la===null)throw new Error("no coordinates for "+st.n);const r=await fetch(API,{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:st.la,lng:st.lo,maxDistance:320})});if(r.status===429){const e=new Error("HTTP 429, rate limited");e.wait=+r.headers.get("Retry-After")||60;throw e}if(!r.ok)throw new Error("HTTP "+r.status);return flat(await r.json())}function info(s){const d=s.available_spaces_detail||{};const reg=("yb1"in d||"yb2"in d)?(+d.yb1||0)+(+d.yb2||0):num(s.available_spaces);const ele=num(d.eyb);const space=num(s.empty_spaces);const a=s.status;const active=a===undefined||String(a)!=="0";const bikes=(reg||0)+(ele||0);let cls="good";if(bikes===0)cls="empty";else if(space===0)cls="full";else if(bikes<3)cls="low";return{reg,ele,space,active,cls}}function bar(v){const cap=(v.reg||0)+(v.ele||0)+(v.space||0);if(!cap)return"--";const w=x=>((x||0)/cap*100).toFixed(1)+"%";return`<div class="bar" title="regular / electric / spaces"><i class="r" style="width:${w(v.reg)}"></i><i class="e" style="width:${w(v.ele)}"></i><i class="s" style="width:${w(v.space)}"></i></div>`}let dragSrc=null;function render(){if(dragSrc!==null)return;const tb=$("tb");if(!targets.length){tb.innerHTML='<tr><td colspan="6">Click Add to add stations</td></tr>';return}tb.innerHTML=targets.map((t,i)=>{const btns=`<span class="mob"><button ${i?"":"disabled"} onclick="mv(${i},-1)">Up</button><button ${i<targets.length-1?"":"disabled"} onclick="mv(${i},1)">Down</button></span><button onclick="rm(${i})">Del</button>`;const h='<span class="h" draggable="true" title="Drag to reorder"></span>';const name=`<span class="n" onclick="ren(${i})" title="Click to rename">${esc(t.custom||t.official)}</span>`;const s=live[idx[N(t.official)]];if(!s)return`<tr class="miss" data-i="${i}"><td colspan="5">${h}<span class="dot"></span>${name} (no data)</td><td>${btns}</td></tr>`;const v=info(s);return`<tr class="${v.cls} ${v.active?"":"off"}" data-i="${i}"><td>${h}<span class="dot"></span>${name}${v.active?"":" (inactive)"}</td><td>${v.reg??"--"}</td><td>${v.ele??"--"}</td><td>${v.space??"--"}</td><td class="fill">${bar(v)}</td><td>${btns}</td></tr>`}).join("")}const clearOver=()=>$("tb").querySelectorAll("tr").forEach(r=>r.classList.remove("over","drag"));$("tb").addEventListener("dragstart",e=>{const h=e.target.closest&&e.target.closest(".h");if(!h)return;const row=h.closest("tr");dragSrc=+row.dataset.i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragSrc);e.dataTransfer.setDragImage(row,0,0);row.classList.add("drag")});$("tb").addEventListener("dragover",e=>{if(dragSrc===null)return;e.preventDefault();const row=e.target.closest("tr");clearOver();$("tb").querySelector(`tr[data-i="${dragSrc}"]`)?.classList.add("drag");if(row&&+row.dataset.i!==dragSrc)row.classList.add("over")});$("tb").addEventListener("drop",e=>{if(dragSrc===null)return;e.preventDefault();const row=e.target.closest("tr");const from=dragSrc;dragSrc=null;if(row&&row.dataset.i!==undefined&&+row.dataset.i!==from){targets.splice(+row.dataset.i,0,targets.splice(from,1)[0]);save()}render()});$("tb").addEventListener("dragend",()=>{dragSrc=null;clearOver();render()});function mv(i,d){const j=i+d;if(j<0||j>=targets.length)return;[targets[i],targets[j]]=[targets[j],targets[i]];save();render()}function rm(i){if(!confirm("Remove \""+(targets[i].custom||targets[i].official)+"\"?"))return;targets.splice(i,1);save();render()}function ren(i){const n=prompt("Custom name (blank to reset)\n"+targets[i].official,targets[i].custom);if(n===null)return;targets[i].custom=n.trim();save();render()}let shown=100;const T=s=>s.replace(/台/g,"臺").toLowerCase();const hl=(n,q)=>{const i=q?T(n).indexOf(T(q.trim())):-1;return i<0?esc(n):esc(n.slice(0,i))+"<mark>"+esc(n.slice(i,i+q.trim().length))+"</mark>"+esc(n.slice(i+q.trim().length))};function showList(reset){const q=$("q").value;const ks=q.split(/\s+/).map(N).filter(Boolean);const rank=n=>{const m=N(n),core=N(n.replace(/^[(（][^)）]*[)）]/,""));return ks.length&&(core.startsWith(ks[0])||m.startsWith(ks[0]))?0:1};const all=Object.values(names).map(x=>x.n).filter(n=>ks.every(k=>N(n).includes(k))).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));const top=reset?0:$("list").scrollTop;$("list").innerHTML=all.slice(0,shown).map(n=>{const added=targets.some(t=>N(t.official)===N(n));return`<div class="${added?"added":""}" data-n="${esc(n)}">${hl(n,ks.length===1?q:"")}${added?" (added)":""}</div>`}).join("")+(all.length>shown?`<div class="more">Show more (${all.length-shown} left)</div>`:"")||"<div>No match</div>";$("list").scrollTop=top}$("list").onclick=e=>{if(e.target.classList.contains("more")){shown+=100;showList();return}const n=e.target.dataset.n;if(!n||targets.some(t=>N(t.official)===N(n)))return;targets.push({official:n,custom:""});save();showList();load(true)};$("dlg").onclick=e=>{if(e.target===$("dlg"))$("dlg").close()};async function openAdd(){$("q").value="";shown=100;$("dlg").showModal();if(!Object.keys(names).length){$("list").textContent="Loading...";try{await loadNames()}catch(e){$("list").textContent="Failed to load: "+e.message;return}}showList();$("q").focus()}function msg(t,err){$("msg").textContent=t;$("msg").className=err?"err":""}let busy=false,pauseUntil=0;async function load(){render();if(!targets.length){msg("");return}if(busy)return;if(Date.now()<pauseUntil){msg(`Rate limited (HTTP 429), retry in ${Math.ceil((pauseUntil-Date.now())/1000)}s`,true);return}busy=true;$("rf").disabled=true;try{await loadNames();const nos=targets.map(t=>idx[N(t.official)]).filter(Boolean);const groups=[];nos.forEach(n=>{const st=names[n];const g=st.la!==null&&groups.find(g=>names[g.a].la!==null&&dist(names[g.a],st)<300);if(g)g.nos.push(n);else groups.push({a:n,nos:[n]})});const res=await Promise.allSettled(groups.map(ask));let err="";res.forEach(r=>{if(r.status==="fulfilled")r.value.forEach(x=>{if(nos.includes(noOf(x)))live[noOf(x)]=x});else{err=r.reason.message;if(r.reason.wait)pauseUntil=Date.now()+r.reason.wait*1000}});render();const found=nos.filter(n=>live[n]).length;msg(`${found}/${targets.length} stations | ${new Date().toLocaleTimeString("en-GB")}${err?" | "+err:""}`,found<targets.length||!!err)}catch(e){msg("Update failed: "+e.message,true)}finally{busy=false;$("rf").disabled=false}}document.addEventListener("keydown",e=>{if((e.key==="r"||e.key==="R")&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))load(true)});load();setInterval(load,rate*1000);</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>YouBike</title>
+<link href="youbike.png" rel="apple-touch-icon" type="image/png">
+<style>
+html {
+  font-size: clamp(14px, 2.2vw, 48px);
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+body {
+  font: 1rem/1.55 -apple-system, "Noto Sans TC", sans-serif;
+  background: #3a3a3a;
+  color: #f2f2f2;
+  margin: 0;
+  padding: .6em .7em;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: .3em;
+}
+h1 {
+  font-size: 1.35em;
+  margin: 0;
+}
+button {
+  background: #4a4a4a;
+  color: #f2f2f2;
+  border: 1px solid #666;
+  border-radius: .5em;
+  padding: .3em .8em;
+  cursor: pointer;
+  font: inherit;
+  font-size: .9em;
+}
+button:disabled {
+  opacity: .3;
+}
+#msg {
+  color: #bbb;
+  font-size: .85em;
+  margin-bottom: .4em;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .95em;
+}
+th {
+  color: #bbb;
+  font-weight: 400;
+  font-size: .8em;
+}
+th, td {
+  text-align: right;
+  padding: .45em .3em;
+  border-bottom: 1px solid #555;
+  white-space: nowrap;
+}
+th:first-child, td:first-child {
+  text-align: left;
+}
+td:last-child {
+  white-space: nowrap;
+}
+.n {
+  cursor: pointer;
+}
+.dot {
+  display: inline-block;
+  width: .6em;
+  height: .6em;
+  border-radius: 50%;
+  margin-right: .35em;
+  background: #4ade80;
+}
+.low .dot { background: #fbbf24; }
+.empty .dot, .full .dot, .miss .dot { background: #f87171; }
+.off { opacity: .4; }
+.h {
+  display: inline-block;
+  width: .8em;
+  height: .65em;
+  margin-right: .35em;
+  vertical-align: middle;
+  cursor: grab;
+  background: repeating-linear-gradient(#bbb 0 .12em, transparent .12em .24em);
+}
+.mob { display: none; }
+tr.drag { opacity: .4; }
+tr.over td { box-shadow: inset 0 2px #2dd4bf; }
+.bar {
+  display: flex;
+  height: .45em;
+  width: 5.5em;
+  margin-left: auto;
+  background: #555;
+  border-radius: .25em;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+}
+.r { background: #2dd4bf; }
+.e { background: #fbbf24; }
+.s { background: #777; }
+
+@media (max-width: 520px) {
+  html { font-size: clamp(16px, 4.5vw, 28px); }
+  body { padding: .7em .6em; }
+  h1 { font-size: 1.45em; }
+  header button { font-size: 1.05rem; padding: .4em .9em; }
+  th, td { padding: .55em .3em; }
+  .fill { display: none; }
+}
+@media (max-width: 520px), (pointer: coarse) {
+  .h { display: none; }
+  .mob { display: inline; }
+}
+dialog {
+  background: #444;
+  color: #f2f2f2;
+  border: 1px solid #666;
+  border-radius: .6em;
+  width: min(28em, 94vw);
+  font-size: 1rem;
+}
+dialog button {
+  font-size: 1rem;
+  margin-top: .5em;
+  padding: .45em 1.1em;
+}
+@media (max-width: 520px), (pointer: coarse) {
+  header button, dialog button {
+    font-size: 1.15rem;
+    padding: .45em 1em;
+  }
+}
+dialog::backdrop { background: #0006; }
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .5em;
+  background: #333;
+  color: #f2f2f2;
+  border: 1px solid #666;
+  border-radius: .4em;
+  font: inherit;
+  font-size: 16px;
+}
+#list {
+  max-height: 50vh;
+  overflow: auto;
+  margin: .6em 0;
+  word-break: break-all;
+}
+#list div {
+  padding: .55em .35em;
+  border-bottom: 1px solid #555;
+  cursor: pointer;
+}
+#list .added { opacity: .4; }
+#list mark {
+  background: none;
+  color: #2dd4bf;
+  font-weight: 700;
+}
+#list .more {
+  color: #2dd4bf;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>YouBike</h1>
+  <div>
+    <button id="rf" onclick="load(true)" title="Refresh (R)">Refresh</button>
+    <button onclick="openAdd()" title="Add station">Add</button>
+  </div>
+</header>
+<div id="msg"></div>
+<table>
+  <thead>
+    <tr>
+      <th>Station</th>
+      <th>Reg</th>
+      <th>Elec</th>
+      <th>Spc</th>
+      <th class="fill">Fill</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody id="tb"></tbody>
+</table>
+<dialog id="dlg">
+  <input id="q" placeholder="Search nearby stations" oninput="shown = 100; showList(true)" autocomplete="off">
+  <div id="list"></div>
+  <button onclick="$('dlg').close()">Close</button>
+</dialog>
+<script>
+const API = "https://apis.youbike.com.tw/tw2/parkingInfo";
+const NAMES = "https://apis.youbike.com.tw/json/station-yb2.json";
+const $ = id => document.getElementById(id);
+const raw = k => (location.search.match(new RegExp("[?&]" + k + "=([^&]*)")) || [])[1];
+const rate = Math.max(10, +raw("r") || 30);
+let names = {};
+let idx = {};
+let live = {};
+let targets = (raw("s") || "").split("+").filter(Boolean).map(s => {
+  try {
+    const [o, c] = decodeURIComponent(s).split("|");
+    return { official: o, custom: c || "" };
+  } catch {
+    return null;
+  }
+}).filter(Boolean);
+
+function save() {
+  const p = location.search.slice(1).split("&").filter(x => x && !x.startsWith("s="));
+  if (targets.length) p.push("s=" + targets.map(t => encodeURIComponent(t.custom ? t.official + "|" + t.custom : t.official)).join("+"));
+  history.replaceState(null, "", location.pathname + (p.length ? "?" + p.join("&") : ""));
+}
+const N = s => String(s || "").replace(/台/g, "臺").replace(/[\s\u3000()（）]/g, "").toLowerCase();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = v => (v === undefined || v === null || v === "" || !Number.isFinite(+v)) ? null : +v;
+const noOf = s => s.station_no || s.sno;
+
+function flat(d, out = []) {
+  if (d && typeof d === "object") {
+    if (!Array.isArray(d) && noOf(d)) out.push(d);
+    Object.values(d).forEach(v => flat(v, out));
+  }
+  return out;
+}
+
+async function loadNames() {
+  if (!Object.keys(names).length) {
+    try {
+      const c = JSON.parse(localStorage.getItem("yb_names2") || "null");
+      if (c && Date.now() - c.t < 6048e5) names = c.n;
+    } catch {}
+  }
+  if (!Object.keys(names).length) {
+    const r = await fetch(NAMES, { cache: "no-store" });
+    if (!r.ok) throw new Error("station list HTTP " + r.status);
+    const n = {};
+    flat(await r.json()).forEach(s => {
+      const v = s.name_tw || s.station_name || s.sna || s.name;
+      if (v) n[noOf(s)] = { n: v, la: num(s.lat), lo: num(s.lng) };
+    });
+    if (!Object.keys(n).length) throw new Error("no stations found in station list");
+    names = n;
+    try {
+      localStorage.setItem("yb_names2", JSON.stringify({ t: Date.now(), n }));
+    } catch {}
+  }
+  idx = {};
+  for (const k in names) idx[N(names[k].n)] = k;
+}
+
+const dist = (a, b) => {
+  const r = Math.PI / 180, R = 6371e3;
+  return R * Math.hypot((b.lo - a.lo) * r * Math.cos(a.la * r), (b.la - a.la) * r);
+};
+
+async function ask(g) {
+  const st = names[g.a];
+  if (st.la === null) throw new Error("no coordinates for " + st.n);
+  const r = await fetch(API, {
+    method: "POST",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lat: st.la, lng: st.lo, maxDistance: 320 })
+  });
+  if (r.status === 429) {
+    const e = new Error("HTTP 429, rate limited");
+    e.wait = +r.headers.get("Retry-After") || 60;
+    throw e;
+  }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return flat(await r.json());
+}
+
+function info(s) {
+  const d = s.available_spaces_detail || {};
+  const reg = ("yb1" in d || "yb2" in d) ? (+d.yb1 || 0) + (+d.yb2 || 0) : num(s.available_spaces);
+  const ele = num(d.eyb);
+  const space = num(s.empty_spaces);
+  const a = s.status;
+  const active = a === undefined || String(a) !== "0";
+  const bikes = (reg || 0) + (ele || 0);
+  let cls = "good";
+  if (bikes === 0) cls = "empty";
+  else if (space === 0) cls = "full";
+  else if (bikes < 3) cls = "low";
+  return { reg, ele, space, active, cls };
+}
+
+function bar(v) {
+  const cap = (v.reg || 0) + (v.ele || 0) + (v.space || 0);
+  if (!cap) return "--";
+  const w = x => ((x || 0) / cap * 100).toFixed(1) + "%";
+  return `<div class="bar" title="regular / electric / spaces"><i class="r" style="width:${w(v.reg)}"></i><i class="e" style="width:${w(v.ele)}"></i><i class="s" style="width:${w(v.space)}"></i></div>`;
+}
+
+let dragSrc = null;
+
+function render() {
+  if (dragSrc !== null) return;
+  const tb = $("tb");
+  if (!targets.length) {
+    tb.innerHTML = '<tr><td colspan="6">Click Add to add stations</td></tr>';
+    return;
+  }
+  tb.innerHTML = targets.map((t, i) => {
+    const btns = `<span class="mob"><button ${i ? "" : "disabled"} onclick="mv(${i},-1)">Up</button><button ${i < targets.length - 1 ? "" : "disabled"} onclick="mv(${i},1)">Down</button></span><button onclick="rm(${i})">Del</button>`;
+    const h = '<span class="h" draggable="true" title="Drag to reorder"></span>';
+    const name = `<span class="n" onclick="ren(${i})" title="Click to rename">${esc(t.custom || t.official)}</span>`;
+    const s = live[idx[N(t.official)]];
+    if (!s) return `<tr class="miss" data-i="${i}"><td colspan="5">${h}<span class="dot"></span>${name} (no data)</td><td>${btns}</td></tr>`;
+    const v = info(s);
+    return `<tr class="${v.cls} ${v.active ? "" : "off"}" data-i="${i}"><td>${h}<span class="dot"></span>${name}${v.active ? "" : " (inactive)"}</td><td>${v.reg ?? "--"}</td><td>${v.ele ?? "--"}</td><td>${v.space ?? "--"}</td><td class="fill">${bar(v)}</td><td>${btns}</td></tr>`;
+  }).join("");
+}
+
+const clearOver = () => $("tb").querySelectorAll("tr").forEach(r => r.classList.remove("over", "drag"));
+
+$("tb").addEventListener("dragstart", e => {
+  const h = e.target.closest && e.target.closest(".h");
+  if (!h) return;
+  const row = h.closest("tr");
+  dragSrc = +row.dataset.i;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", dragSrc);
+  e.dataTransfer.setDragImage(row, 0, 0);
+  row.classList.add("drag");
+});
+
+$("tb").addEventListener("dragover", e => {
+  if (dragSrc === null) return;
+  e.preventDefault();
+  const row = e.target.closest("tr");
+  clearOver();
+  $("tb").querySelector(`tr[data-i="${dragSrc}"]`)?.classList.add("drag");
+  if (row && +row.dataset.i !== dragSrc) row.classList.add("over");
+});
+
+$("tb").addEventListener("drop", e => {
+  if (dragSrc === null) return;
+  e.preventDefault();
+  const row = e.target.closest("tr");
+  const from = dragSrc;
+  dragSrc = null;
+  if (row && row.dataset.i !== undefined && +row.dataset.i !== from) {
+    targets.splice(+row.dataset.i, 0, targets.splice(from, 1)[0]);
+    save();
+  }
+  render();
+});
+
+$("tb").addEventListener("dragend", () => {
+  dragSrc = null;
+  clearOver();
+  render();
+});
+
+function mv(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= targets.length) return;
+  [targets[i], targets[j]] = [targets[j], targets[i]];
+  save();
+  render();
+}
+
+function rm(i) {
+  if (!confirm("Remove \"" + (targets[i].custom || targets[i].official) + "\"?")) return;
+  targets.splice(i, 1);
+  save();
+  render();
+}
+
+function ren(i) {
+  const n = prompt("Custom name (blank to reset)\n" + targets[i].official, targets[i].custom);
+  if (n === null) return;
+  targets[i].custom = n.trim();
+  save();
+  render();
+}
+
+let shown = 100;
+const T = s => s.replace(/台/g, "臺").toLowerCase();
+const hl = (n, q) => {
+  const i = q ? T(n).indexOf(T(q.trim())) : -1;
+  return i < 0 ? esc(n) : esc(n.slice(0, i)) + "<mark>" + esc(n.slice(i, i + q.trim().length)) + "</mark>" + esc(n.slice(i + q.trim().length));
+};
+
+function showList(reset) {
+  const q = $("q").value;
+  const ks = q.split(/\s+/).map(N).filter(Boolean);
+  const rank = n => {
+    const m = N(n), core = N(n.replace(/^[(（][^)）]*[)）]/, ""));
+    return ks.length && (core.startsWith(ks[0]) || m.startsWith(ks[0])) ? 0 : 1;
+  };
+  const all = Object.values(names).map(x => x.n).filter(n => ks.every(k => N(n).includes(k))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const top = reset ? 0 : $("list").scrollTop;
+  $("list").innerHTML = all.slice(0, shown).map(n => {
+    const added = targets.some(t => N(t.official) === N(n));
+    return `<div class="${added ? "added" : ""}" data-n="${esc(n)}">${hl(n, ks.length === 1 ? q : "")}${added ? " (added)" : ""}</div>`;
+  }).join("") + (all.length > shown ? `<div class="more">Show more (${all.length - shown} left)</div>` : "") || "<div>No match</div>";
+  $("list").scrollTop = top;
+}
+
+$("list").onclick = e => {
+  if (e.target.classList.contains("more")) {
+    shown += 100;
+    showList();
+    return;
+  }
+  const n = e.target.dataset.n;
+  if (!n || targets.some(t => N(t.official) === N(n))) return;
+  targets.push({ official: n, custom: "" });
+  save();
+  showList();
+  load(true);
+};
+
+$("dlg").onclick = e => {
+  if (e.target === $("dlg")) $("dlg").close();
+};
+
+async function openAdd() {
+  $("q").value = "";
+  shown = 100;
+  $("dlg").showModal();
+  if (!Object.keys(names).length) {
+    $("list").textContent = "Loading...";
+    try {
+      await loadNames();
+    } catch (e) {
+      $("list").textContent = "Failed to load: " + e.message;
+      return;
+    }
+  }
+  showList();
+  $("q").focus();
+}
+
+function msg(t, err) {
+  $("msg").textContent = t;
+  $("msg").className = err ? "err" : "";
+}
+
+let busy = false, pauseUntil = 0;
+
+async function load() {
+  render();
+  if (!targets.length) {
+    msg("");
+    return;
+  }
+  if (busy) return;
+  if (Date.now() < pauseUntil) {
+    msg(`Rate limited (HTTP 429), retry in ${Math.ceil((pauseUntil - Date.now()) / 1000)}s`, true);
+    return;
+  }
+  busy = true;
+  $("rf").disabled = true;
+  try {
+    await loadNames();
+    const nos = targets.map(t => idx[N(t.official)]).filter(Boolean);
+    const groups = [];
+    nos.forEach(n => {
+      const st = names[n];
+      const g = st.la !== null && groups.find(g => names[g.a].la !== null && dist(names[g.a], st) < 300);
+      if (g) g.nos.push(n);
+      else groups.push({ a: n, nos: [n] });
+    });
+    const res = await Promise.allSettled(groups.map(ask));
+    let err = "";
+    res.forEach(r => {
+      if (r.status === "fulfilled") {
+        r.value.forEach(x => {
+          if (nos.includes(noOf(x))) live[noOf(x)] = x;
+        });
+      } else {
+        err = r.reason.message;
+        if (r.reason.wait) pauseUntil = Date.now() + r.reason.wait * 1000;
+      }
+    });
+    render();
+    const found = nos.filter(n => live[n]).length;
+    msg(`${found}/${targets.length} stations | ${new Date().toLocaleTimeString("en-GB")}${err ? " | " + err : ""}`, found < targets.length || !!err);
+  } catch (e) {
+    msg("Update failed: " + e.message, true);
+  } finally {
+    busy = false;
+    $("rf").disabled = false;
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) load(true);
+});
+
+load();
+setInterval(load, rate * 1000);
+</script>
+</body>
+</html>

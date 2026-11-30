@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>YouBike Station Lookup</title>
+<style>
+html {
+  font-size: clamp(12px, 1.8vw, 40px);
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+body {
+  font: 1rem/1.45 -apple-system, "Noto Sans TC", sans-serif;
+  background: #3a3a3a;
+  color: #f2f2f2;
+  margin: 0;
+  padding: .6em .8em;
+  max-width: 56em;
+  margin: 0 auto;
+}
+h1 { font-size: 1.15em; margin: 0 0 .4em; }
+#msg { color: #bbb; font-size: .75em; margin: .3em 0; }
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .45em .5em;
+  background: #333;
+  color: #f2f2f2;
+  border: 1px solid #666;
+  border-radius: .4em;
+  font: inherit;
+  font-size: 16px;
+}
+#list { margin-top: .4em; }
+#list div {
+  padding: .4em .2em;
+  border-bottom: 1px solid #555;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1em;
+  font-size: .85em;
+  align-items: center;
+}
+#list div:hover { background: #474747; }
+#list .no {
+  color: #2dd4bf;
+  font-family: ui-monospace, monospace;
+  text-align: right;
+}
+mark { background: none; color: #2dd4bf; font-weight: 700; }
+@media (max-width: 520px) {
+  html { font-size: clamp(13px, 3.6vw, 24px); }
+  body { padding: .6em .5em; }
+  #list div { padding: .45em .1em; }
+}
+</style>
+</head>
+<body>
+<h1>YouBike Station Lookup</h1>
+<input id="q" placeholder="Type station name..." autocomplete="off">
+<div id="msg"></div>
+<div id="list"></div>
+<script>
+const NAMES = "https://apis.youbike.com.tw/json/station-yb2.json";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const N = s => String(s || "").replace(/台/g, "臺").replace(/[\s\u3000()（）]/g, "").toLowerCase();
+const noOf = s => s.station_no || s.sno;
+const nameOf = s => s.name_tw || s.station_name || s.sna || s.name;
+
+function flat(d, out = []) {
+  if (d && typeof d === "object") {
+    if (!Array.isArray(d) && noOf(d)) out.push(d);
+    Object.values(d).forEach(v => flat(v, out));
+  }
+  return out;
+}
+
+let stations = [];
+
+const hl = (n, q) => {
+  const i = q ? N(n).indexOf(N(q.trim())) : -1;
+  return i < 0 ? esc(n) : esc(n.slice(0, i)) + "<mark>" + esc(n.slice(i, i + q.trim().length)) + "</mark>" + esc(n.slice(i + q.trim().length));
+};
+
+function render() {
+  const q = $("q").value;
+  const ks = q.split(/\s+/).map(N).filter(Boolean);
+  const res = stations.filter(s => ks.every(k => N(s.n).includes(k))).slice(0, 200);
+  $("list").innerHTML = res.length
+    ? res.map(s => `<div data-no="${esc(s.no)}"><span>${hl(s.n, ks.length === 1 ? q : "")}</span><span class="no">${esc(s.no)}</span></div>`).join("")
+    : (q ? "<div style='display:block'>No match</div>" : "<div style='display:block'>Type to search</div>");
+  $("msg").textContent = stations.length ? `${stations.length} stations loaded` : "Loading...";
+}
+
+$("list").onclick = e => {
+  const row = e.target.closest("div[data-no]");
+  if (!row) return;
+  navigator.clipboard?.writeText(row.dataset.no).then(
+    () => { $("msg").textContent = "Copied station number " + row.dataset.no; },
+    () => { $("msg").textContent = "Station number: " + row.dataset.no; }
+  );
+};
+
+$("q").oninput = render;
+
+(async () => {
+  try {
+    const r = await fetch(NAMES, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    stations = flat(await r.json())
+      .map(s => ({ no: String(noOf(s)), n: nameOf(s) }))
+      .filter(s => s.no && s.n);
+    stations.sort((a, b) => a.n.localeCompare(b.n));
+    render();
+    $("q").focus();
+  } catch (e) {
+    $("msg").textContent = "Failed to load station list: " + e.message;
+  }
+})();
+</script>
+</body>
+</html>

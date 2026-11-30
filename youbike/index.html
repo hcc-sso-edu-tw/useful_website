@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>YouBike</title>
 <link href="youbike.png" rel="apple-touch-icon" type="image/png">
 <style>
-html{font-size:clamp(14px,2.2vw,56px)}
+html{font-size:clamp(14px,2.2vw,56px);-webkit-text-size-adjust:100%;touch-action:manipulation}
 body{font:1rem/1.5 -apple-system,"Noto Sans TC",sans-serif;background:#3a3a3a;color:#f2f2f2;margin:0;padding:.6em .8em}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3em}
 h1{font-size:1.3em;margin:0}
@@ -34,8 +34,9 @@ tr.over td{box-shadow:inset 0 2px #2dd4bf}
 @media(max-width:520px){.fill{display:none}}
 @media(max-width:520px),(pointer:coarse){.h{display:none}.mob{display:inline}}
 dialog{background:#444;color:#f2f2f2;border:1px solid #666;border-radius:.5em;width:min(26em,92vw);font-size:.8rem}
+@media(max-width:520px),(pointer:coarse){header button{font-size:1.2rem;padding:.35em .9em}}
 dialog::backdrop{background:#0006}
-input{width:100%;box-sizing:border-box;padding:.4em;background:#333;color:#f2f2f2;border:1px solid #666;border-radius:.4em;font:inherit}
+input{width:100%;box-sizing:border-box;padding:.4em;background:#333;color:#f2f2f2;border:1px solid #666;border-radius:.4em;font:inherit;font-size:16px}
 #list{max-height:50vh;overflow:auto;margin:.5em 0;word-break:break-all}
 #list div{padding:.4em .3em;border-bottom:1px solid #555;cursor:pointer}
 #list .added{opacity:.4}

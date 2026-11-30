@@ -3,1392 +3,313 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouBike Live Monitor</title>
+<title>YouBike</title>
 <link href="youbike.png" rel="apple-touch-icon" type="image/png">
 <style>
-  :root {
-    --bg: #0f172a;
-    --panel-bg: #1e293b;
-    --border: #334155;
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --primary: #2dd4bf;
-    --primary-hover: #14b8a6;
-    --primary-glow: rgba(45, 212, 191, 0.2);
-    --danger: #f87171;
-    --danger-bg: rgba(248, 113, 113, 0.1);
-    --danger-border: rgba(248, 113, 113, 0.3);
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --space-bar: #334155;
-    --inactive-bg: rgba(148, 163, 184, 0.06);
-    --inactive-text: #64748b;
-    --inactive-border: rgba(148, 163, 184, 0.15);
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
-    background-color: var(--bg);
-    background-image: 
-      radial-gradient(at 0% 0%, rgba(45, 212, 191, 0.05) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, rgba(96, 165, 250, 0.05) 0px, transparent 50%);
-    color: var(--text-main);
-    line-height: 1.5;
-    padding: 32px 20px;
-    min-height: 100vh;
-  }
-
-  .container { max-width: 1100px; margin: auto; }
-
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 32px;
-  }
-  h1 { 
-    font-size: 24px; 
-    font-weight: 600; 
-    letter-spacing: 0.5px; 
-    color: var(--text-main); 
-    margin-bottom: 4px; 
-    text-shadow: 0 0 20px var(--primary-glow);
-  }
-  
-  .header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  
-  .btn {
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 10px 16px;
-    background: var(--primary);
-    color: #000;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    transition: all 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .btn:hover { background: var(--primary-hover); box-shadow: 0 0 15px var(--primary-glow); }
-  .btn:active { transform: scale(0.98); }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
-  
-  .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border); }
-  .btn-outline:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--text-muted); box-shadow: none; }
-
-  /* ➕ 按鈕（無邊框版） */
-  .btn-icon {
-    padding: 0;
-    border-radius: 8px;
-    width: 42px;
-    height: 42px;
-    background: transparent;
-    color: var(--primary);
-    border: none;
-    font-size: 20px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    transition: background 0.2s;
-  }
-  .btn-icon:hover { background: var(--primary-glow); }
-  .btn-icon:active { transform: scale(0.95); }
-
-  #message {
-    padding: 12px 16px;
-    background: var(--panel-bg);
-    border-radius: 8px;
-    margin-bottom: 24px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-muted);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-variant-numeric: tabular-nums;
-  }
-  #message.error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
-
-  .table-container {
-    background: var(--panel-bg);
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    overflow-x: auto;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-  }
-  
-  table { width: 100%; border-collapse: collapse; text-align: left; }
-  
-  th, td { padding: 16px 20px; border-bottom: 1px solid var(--border); }
-  
-  th {
-    background: rgba(15, 23, 42, 0.4);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
-  th:first-child, td:first-child { padding-left: 24px; }
-  th:last-child, td:last-child { padding-right: 24px; text-align: right; }
-  
-  tr:last-child td { border-bottom: none; }
-  tr { transition: background 0.2s; }
-  tr:hover td { background: rgba(255, 255, 255, 0.02); }
-
-  tr.inactive {
-    background: var(--inactive-bg) !important;
-    opacity: 0.6;
-  }
-  tr.inactive td {
-    color: var(--inactive-text) !important;
-    border-bottom-color: var(--inactive-border);
-  }
-  tr.inactive .station-name,
-  tr.inactive .num,
-  tr.inactive .num-regular,
-  tr.inactive .num-electric,
-  tr.inactive .num-space,
-  tr.inactive .num-zero {
-    color: var(--inactive-text) !important;
-    text-shadow: none !important;
-  }
-  tr.inactive .row-status {
-    background: var(--inactive-text) !important;
-    box-shadow: none !important;
-  }
-  tr.inactive .progress-track {
-    background: rgba(148, 163, 184, 0.1);
-  }
-  tr.inactive .progress-segment.regular,
-  tr.inactive .progress-segment.electric,
-  tr.inactive .progress-segment.space {
-    background: var(--inactive-text) !important;
-  }
-  tr.inactive .remove-btn {
-    color: var(--inactive-text) !important;
-    border-color: var(--inactive-border) !important;
-  }
-
-  .row-status {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-right: 12px;
-    background: var(--border);
-    transition: all 0.3s;
-    flex-shrink: 0;
-  }
-  
-  tr.good .row-status { background: var(--success); box-shadow: 0 0 8px var(--success); }
-  tr.low .row-status { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
-  tr.empty .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-  tr.full .row-status { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-
-  .station-name {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-main);
-    display: flex;
-    align-items: center;
-    letter-spacing: 0.5px;
-  }
-
-  /* 三條橫線拖曳把手 */
-  .drag-handle {
-    display: inline-flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    width: 16px;
-    height: 16px;
-    margin-right: 12px;
-    cursor: grab;
-    flex-shrink: 0;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: none;
-    opacity: 0.5;
-    transition: opacity 0.15s;
-  }
-  .drag-handle::before,
-  .drag-handle::after,
-  .drag-handle span {
-    content: "";
-    display: block;
-    width: 100%;
-    height: 2px;
-    background-color: var(--text-main);
-    border-radius: 1px;
-    transition: background-color 0.15s;
-  }
-  .drag-handle:hover { opacity: 1; }
-  .drag-handle:hover::before,
-  .drag-handle:hover::after,
-  .drag-handle:hover span { background-color: var(--primary); }
-  .drag-handle:active { cursor: grabbing; }
-
-  /* 自訂名稱用的鉛筆按鈕 */
-  .edit-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    margin-left: 8px;
-    border-radius: 4px;
-    transition: all 0.2s;
-    opacity: 0.5;
-  }
-  .edit-btn:hover { color: var(--primary); opacity: 1; background: var(--primary-glow); }
-  .edit-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-
-  .mobile-arrows {
-    display: none;
-    flex-direction: column;
-    gap: 2px;
-    margin-right: 10px;
-    flex-shrink: 0;
-  }
-  .arrow-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--text-muted);
-    width: 24px;
-    height: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    cursor: pointer;
-    transition: all 0.15s;
-    padding: 0;
-    line-height: 1;
-  }
-  .arrow-btn:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-glow); }
-  .arrow-btn:active { transform: scale(0.95); }
-  .arrow-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-
-  tr.dragging { opacity: 0.4; background: rgba(45, 212, 191, 0.08) !important; }
-  tr.drag-over td { border-top: 2px solid var(--primary); }
-
-  .num { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
-  .num-regular { color: var(--success); }
-  .num-electric { color: var(--warning); text-shadow: 0 0 10px rgba(251, 191, 36, 0.3); }
-  .num-space { color: var(--text-muted); }
-  .num-zero { color: var(--danger); text-shadow: 0 0 10px rgba(248, 113, 113, 0.3); }
-
-  .progress-cell { min-width: 160px; }
-  .progress-wrapper { display: flex; align-items: center; }
-  .progress-track {
-    flex: 1;
-    height: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 5px;
-    overflow: hidden;
-    min-width: 80px;
-    display: flex;
-  }
-  .progress-segment { height: 100%; transition: width 0.3s ease; }
-  .progress-segment.regular { background: var(--success); }
-  .progress-segment.electric { background: var(--warning); }
-  .progress-segment.space { background: var(--space-bar); }
-
-  /* ➖ 按鈕 */
-  .remove-btn {
-    background: transparent;
-    color: var(--text-muted);
-    border: 1px solid var(--border);
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    font-size: 14px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
-    padding: 0;
-    line-height: 1;
-  }
-  .remove-btn:hover { 
-    background: var(--danger-bg); 
-    color: var(--danger); 
-    border-color: var(--danger-border); 
-  }
-
-  .modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(8px);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  }
-  .modal-overlay.active { display: flex; }
-  
-  .modal-content {
-    background: var(--panel-bg);
-    border-radius: 16px;
-    width: 100%;
-    max-width: 520px;
-    max-height: 85vh;
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--border);
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-    overflow: hidden;
-    animation: modalSlideUp 0.2s ease-out;
-  }
-  
-  @keyframes modalSlideUp {
-    from { opacity: 0; transform: translateY(10px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  .modal-header {
-    padding: 20px 24px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-  }
-  .modal-header h2 { font-size: 18px; font-weight: 600; letter-spacing: 0.5px; }
-  .close-btn {
-    background: transparent;
-    border: none;
-    font-size: 20px;
-    cursor: pointer;
-    color: var(--text-muted);
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
-  }
-  .close-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-main); }
-  
-  .modal-body {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    overflow: hidden;
-    padding: 20px 24px;
-  }
-  
-  .search-container { margin-bottom: 16px; }
-  .search-container input {
-    width: 100%;
-    padding: 12px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 14px;
-    outline: none;
-    transition: all 0.2s;
-    background: rgba(15, 23, 42, 0.6);
-    color: var(--text-main);
-    letter-spacing: 0.5px;
-  }
-  .search-container input::placeholder { color: var(--text-muted); }
-  .search-container input:focus { 
-    border-color: var(--primary); 
-    background: rgba(15, 23, 42, 0.9);
-    box-shadow: 0 0 0 2px var(--primary-glow);
-  }
-
-  .bulk-add-section {
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-    margin-top: 8px;
-    margin-bottom: 16px;
-  }
-  .bulk-add-section label {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 8px;
-  }
-  .bulk-add-section textarea {
-    width: 100%;
-    min-height: 72px;
-    resize: vertical;
-    padding: 12px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
-    font-family: inherit;
-    outline: none;
-    transition: all 0.2s;
-    background: rgba(15, 23, 42, 0.6);
-    color: var(--text-main);
-    letter-spacing: 0.5px;
-    line-height: 1.6;
-  }
-  .bulk-add-section textarea::placeholder { color: var(--text-muted); }
-  .bulk-add-section textarea:focus {
-    border-color: var(--primary);
-    background: rgba(15, 23, 42, 0.9);
-    box-shadow: 0 0 0 2px var(--primary-glow);
-  }
-  .bulk-add-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .bulk-add-actions .btn { padding: 8px 14px; font-size: 12px; }
-
-  .scroll-area { flex: 1; overflow-y: auto; padding-right: 4px; }
-  
-  .station-item {
-    padding: 12px 16px;
-    margin-bottom: 6px;
-    border-radius: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: 1px solid var(--border);
-    background: transparent;
-  }
-  .station-item:hover { border-color: var(--text-muted); background: rgba(255, 255, 255, 0.02); }
-  .station-item.selected { background: rgba(45, 212, 191, 0.05); border-color: rgba(45, 212, 191, 0.3); cursor: default; }
-  .station-item .name { font-size: 14px; font-weight: 500; color: var(--text-main); }
-  .station-item .status { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.5px; }
-  .station-item .status.added { color: var(--primary); }
-
-  .scroll-area::-webkit-scrollbar { width: 4px; }
-  .scroll-area::-webkit-scrollbar-track { background: transparent; }
-  .scroll-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-  .scroll-area::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-
-  .confirm-box {
-    background: var(--panel-bg);
-    border-radius: 16px;
-    width: 100%;
-    max-width: 380px;
-    border: 1px solid var(--border);
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-    overflow: hidden;
-    animation: modalSlideUp 0.2s ease-out;
-  }
-  .confirm-header {
-    padding: 20px 24px 0;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-  }
-  .confirm-body {
-    padding: 12px 24px 20px;
-    font-size: 14px;
-    color: var(--text-muted);
-    line-height: 1.6;
-  }
-  .confirm-actions {
-    display: flex;
-    gap: 10px;
-    padding: 0 24px 20px;
-    justify-content: flex-end;
-  }
-  .confirm-actions .btn { min-width: 80px; }
-
-  .toast {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%) translateY(80px);
-    background: var(--panel-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 20px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-main);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-    z-index: 2000;
-    opacity: 0;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 90vw;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .toast.success { border-color: rgba(74, 222, 128, 0.4); }
-  .toast.error { border-color: var(--danger-border); color: var(--danger); }
-
-  /* 手機版：單行表格排版 */
-  @media(max-width: 768px) {
-    header { align-items: flex-start; flex-direction: column; }
-    .header-actions { width: 100%; justify-content: flex-end; }
-    
-    th { display: none; }
-    
-    tr {
-      display: flex;
-      align-items: center;
-      padding: 10px 12px; /* 縮小 padding 讓間隙短一點 */
-      border-bottom: 1px solid var(--border);
-      gap: 4px; /* 縮小欄位之間的間隙 */
-    }
-    
-    td {
-      display: block;
-      border: none;
-      padding: 0;
-      text-align: left;
-    }
-    
-    td::before { display: none; }
-    
-    /* 第一欄：站名 (移除漢堡) */
-    td:nth-child(1) {
-      flex: 1;
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: none;
-    }
-    
-    .station-name {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: flex;
-      align-items: center;
-      line-height: 1.2;
-    }
-
-    /* 手機版隱藏漢堡把手 */
-    .station-name .drag-handle {
-      display: none !important;
-    }
-
-    .station-name .row-status {
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 6px;
-    }
-
-    .station-name .edit-btn {
-      display: inline-flex;
-      vertical-align: middle;
-      margin-left: 2px;
-      padding: 2px;
-    }
-
-    /* 數字欄位固定寬度對齊 */
-    td:nth-child(2), td:nth-child(3), td:nth-child(4) {
-      width: 40px; /* 稍微縮窄 */
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    /* 隱藏手機版的 Fill 欄位 */
-    td:nth-child(5) {
-      display: none;
-    }
-
-    /* 刪除按鈕 */
-    td:nth-child(6) {
-      width: 28px;
-      flex-shrink: 0;
-      text-align: right;
-      margin: 0;
-    }
-
-    .remove-btn {
-      margin: 0;
-      width: 28px;
-      height: 28px;
-      border: none;
-      background: transparent;
-    }
-    
-    .remove-btn:hover {
-      background: var(--danger-bg);
-    }
-
-    .mobile-arrows { display: none !important; }
-  }
+html{font-size:clamp(14px,2.2vw,56px)}
+body{font:1rem/1.5 -apple-system,"Noto Sans TC",sans-serif;background:#3a3a3a;color:#f2f2f2;margin:0;padding:.6em .8em}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3em}
+h1{font-size:1.3em;margin:0}
+button{background:#4a4a4a;color:#f2f2f2;border:1px solid #666;border-radius:.4em;padding:.15em .6em;cursor:pointer;font:inherit;font-size:.85em}
+button:disabled{opacity:.3}
+#msg{color:#bbb;font-size:.8em;margin-bottom:.5em}
+#msg.err{color:#f87171}
+table{width:100%;border-collapse:collapse}
+th{color:#bbb;font-weight:400;font-size:.8em}
+th,td{text-align:right;padding:.5em .3em;border-bottom:1px solid #555}
+th:first-child,td:first-child{text-align:left}
+td:last-child{white-space:nowrap}
+.n{cursor:pointer}
+.dot{display:inline-block;width:.55em;height:.55em;border-radius:50%;margin-right:.4em;background:#4ade80}
+.low .dot{background:#fbbf24}
+.empty .dot,.full .dot,.miss .dot{background:#f87171}
+.off{opacity:.4}
+.h{display:inline-block;width:.8em;height:.65em;margin-right:.5em;vertical-align:middle;cursor:grab;background:repeating-linear-gradient(#bbb 0 .13em,transparent .13em .26em)}
+.mob{display:none}
+tr.drag{opacity:.4}
+tr.over td{box-shadow:inset 0 2px #2dd4bf}
+.bar{display:flex;height:.4em;width:6em;margin-left:auto;background:#555;border-radius:.2em;overflow:hidden}
+.bar i{display:block;height:100%}
+.r{background:#2dd4bf}.e{background:#fbbf24}.s{background:#777}
+@media(max-width:520px){.fill{display:none}}
+@media(max-width:520px),(pointer:coarse){.h{display:none}.mob{display:inline}}
+dialog{background:#444;color:#f2f2f2;border:1px solid #666;border-radius:.5em;width:min(26em,92vw);font-size:.8rem}
+dialog::backdrop{background:#0006}
+input{width:100%;box-sizing:border-box;padding:.4em;background:#333;color:#f2f2f2;border:1px solid #666;border-radius:.4em;font:inherit}
+#list{max-height:50vh;overflow:auto;margin:.5em 0;word-break:break-all}
+#list div{padding:.4em .3em;border-bottom:1px solid #555;cursor:pointer}
+#list .added{opacity:.4}
+#list .more{color:#2dd4bf;text-align:center}
 </style>
 </head>
 <body>
-<div class="container">
-
-  <header>
-    <div>
-      <h1>YOUBIKE MONITOR</h1>
-    </div>
-    <div class="header-actions">
-      <button class="btn btn-outline" id="refresh" onclick="loadData()" title="Refresh (Shortcut: R)">REFRESH</button>
-      <button class="btn btn-icon" id="addStationBtn" onclick="openAddModal()" title="Add Station">➕</button>
-    </div>
-  </header>
-
-  <div id="message">Connecting to official data...</div>
-
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th>Station</th>
-          <th>Regular</th>
-          <th>Electric</th>
-          <th>Spaces</th>
-          <th>Fill</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="tableBody">
-        <!-- Table rows will be populated here -->
-      </tbody>
-    </table>
+<header>
+  <h1>YouBike</h1>
+  <div>
+    <button id="rf" onclick="load(true)" title="Refresh (R)">Refresh</button>
+    <button onclick="openAdd()" title="Add station">Add</button>
   </div>
+</header>
+<div id="msg"></div>
+<table>
+  <thead><tr><th>Station</th><th>Regular</th><th>Electric</th><th>Spaces</th><th class="fill">Fill</th><th></th></tr></thead>
+  <tbody id="tb"></tbody>
+</table>
 
-</div>
-
-<!-- Add Station Modal -->
-<div class="modal-overlay" id="addModal" onclick="closeModalOnOverlay(event, 'addModal')">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>ADD STATION</h2>
-      <button class="close-btn" onclick="closeModal('addModal')">×</button>
-    </div>
-    <div class="modal-body">
-      <div class="bulk-add-section">
-        <label for="bulkInput">Quick add multiple stations</label>
-        <textarea id="bulkInput" placeholder="Station names separated by newline, comma, 、, semicolon, or space"></textarea>
-        <div class="bulk-add-actions">
-          <button class="btn btn-outline" onclick="clearBulkInput()">Clear</button>
-          <button class="btn" onclick="addBulkStations()">Add All</button>
-        </div>
-      </div>
-
-      <div class="search-container">
-        <input type="text" id="searchInput" placeholder="Search station name..." oninput="filterStationList()" autocomplete="off">
-      </div>
-      <div class="scroll-area" id="stationList">
-        <!-- Station list will be populated here -->
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Edit Custom Name Modal -->
-<div class="modal-overlay" id="editNameModal" onclick="closeModalOnOverlay(event, 'editNameModal')">
-  <div class="confirm-box">
-    <div class="confirm-header" id="editNameTitle">Rename Station</div>
-    <div class="confirm-body" style="padding-bottom: 12px;">
-      <input type="text" id="customNameInput" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; background: rgba(15, 23, 42, 0.6); color: var(--text-main);" placeholder="Enter custom name (leave blank to reset)">
-    </div>
-    <div class="confirm-actions">
-      <button class="btn btn-outline" onclick="closeModal('editNameModal')">Cancel</button>
-      <button class="btn" onclick="saveCustomName()">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- Reset Confirmation Modal -->
-<div class="modal-overlay" id="confirmModal" onclick="closeConfirmOnOverlay(event)">
-  <div class="confirm-box">
-    <div class="confirm-header" id="confirmTitle">Confirm</div>
-    <div class="confirm-body" id="confirmMessage">Are you sure?</div>
-    <div class="confirm-actions">
-      <button class="btn btn-outline" onclick="closeConfirm()">Cancel</button>
-      <button class="btn" id="confirmOkBtn" onclick="confirmAction()">Confirm</button>
-    </div>
-  </div>
-</div>
-
-<!-- Toast -->
-<div class="toast" id="toast"></div>
+<dialog id="dlg">
+  <input id="q" placeholder="Search nearby stations" oninput="shown = 100; list()" autocomplete="off">
+  <div id="list"></div>
+  <button onclick="$('dlg').close()">Close</button>
+</dialog>
 
 <script>
-const API = "https://apis.youbike.com.tw/json/station-yb2.json";
-
-// 取得網址中的 rate 參數（預設 30 秒）
-function getRateFromURL() {
-  const search = window.location.search;
-  const query = search.startsWith("?") ? search.substring(1) : search;
-  const match = query.match(/(?:^|&)rate=([^&]*)/);
-  if (!match || !match[1]) return 30;
-  const val = Number(match[1]);
-  return (Number.isFinite(val) && val > 0) ? val : 30;
-}
-
-// 解析 station 參數，支援 [官方名稱|自訂名稱] 格式
-function getTargetsFromURL() {
-  const search = window.location.search;
-  const query = search.startsWith("?") ? search.substring(1) : search;
-  const match = query.match(/(?:^|&)station=([^&]*)/);
-  if (!match || !match[1]) return [];
-  const raw = match[1];
-  return raw
-    .split("+")
-    .map(s => {
-      try {
-        let decoded = decodeURIComponent(s.trim());
-        if (decoded.includes("|")) {
-          const parts = decoded.split("|");
-          return { official: parts[0], custom: parts[1] };
-        }
-        return { official: decoded, custom: "" };
-      } catch { return null; }
-    })
-    .filter(s => s && s.official);
-}
-
-function syncTargetsToURL() {
-  const search = window.location.search;
-  const query = search.startsWith("?") ? search.substring(1) : search;
-  const pairs = query.split("&").filter(p => p && !p.startsWith("station="));
-  
-  if (targets.length > 0) {
-    const stationValue = targets.map(t => {
-      const val = t.custom ? `${t.official}|${t.custom}` : t.official;
-      return encodeURIComponent(val);
-    }).join("+");
-    pairs.push("station=" + stationValue);
-  }
-  
-  const newSearch = pairs.join("&");
-  const newUrl = window.location.pathname + (newSearch ? "?" + newSearch : "") + window.location.hash;
-  history.replaceState(null, "", newUrl);
-}
-
-let targets = getTargetsFromURL();
-let refreshRate = getRateFromURL();
-let refreshTimer = null;
-
-let stationCache = [];
-let allStationsLoaded = false;
-let currentStationData = [];
-let currentFilter = "";
-
-let pendingConfirmAction = null;
-let editingStationOfficialName = null;
-
+const API = "https://apis.youbike.com.tw/tw2/parkingInfo";
+const NAMES = "https://apis.youbike.com.tw/json/station-yb2.json";
 const $ = id => document.getElementById(id);
+const raw = k => (location.search.match(new RegExp("[?&]" + k + "=([^&]*)")) || [])[1];
 
-let toastTimer = null;
-function showToast(msg, type = "success") {
-  const el = $("toast");
-  el.textContent = msg;
-  el.className = "toast show " + type;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = "toast"; }, 2500);
-}
+// URL params: s=name|custom+name2  r=refresh seconds
+const rate = Math.max(10, +raw("r") || 30);
+let names = {};   // station_no -> {n: name, la: lat, lo: lng}
+let idx = {};     // normalized name -> station_no
+let live = {};    // station_no -> parkingInfo item
+let targets = (raw("s") || "").split("+").filter(Boolean).map(s => {
+  try { const [o, c] = decodeURIComponent(s).split("|"); return { official: o, custom: c || "" }; }
+  catch { return null; }
+}).filter(Boolean);
 
-function showConfirm(title, message, onConfirm) {
-  $("confirmTitle").textContent = title;
-  $("confirmMessage").textContent = message;
-  pendingConfirmAction = onConfirm;
-  $("confirmModal").classList.add("active");
-  setTimeout(() => { $("confirmOkBtn").focus(); }, 0);
-}
-function closeConfirm() {
-  $("confirmModal").classList.remove("active");
-  pendingConfirmAction = null;
-}
-function confirmAction() {
-  const action = pendingConfirmAction;
-  closeConfirm();
-  if (action) action();
-}
-function closeConfirmOnOverlay(event) {
-  if (event.target === $("confirmModal")) closeConfirm();
+function save() {
+  const p = location.search.slice(1).split("&").filter(x => x && !x.startsWith("s="));
+  if (targets.length) p.push("s=" + targets.map(t => encodeURIComponent(t.custom ? t.official + "|" + t.custom : t.official)).join("+"));
+  history.replaceState(null, "", location.pathname + (p.length ? "?" + p.join("&") : ""));
 }
 
-// 編輯自訂名稱
-function openEditNameModal(officialName, currentCustomName) {
-  editingStationOfficialName = officialName;
-  $("editNameTitle").textContent = "Rename: " + officialName;
-  $("customNameInput").value = currentCustomName || "";
-  $("editNameModal").classList.add("active");
-  setTimeout(() => $("customNameInput").focus(), 100);
-}
+const N = s => String(s || "").replace(/台/g, "臺").replace(/[\s\u3000()（）]/g, "").toLowerCase();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = v => (v === undefined || v === null || v === "" || !Number.isFinite(+v)) ? null : +v;
+const noOf = s => s.station_no || s.sno;
 
-function saveCustomName() {
-  if (!editingStationOfficialName) return;
-  const newName = $("customNameInput").value.trim();
-  const target = targets.find(t => t.official === editingStationOfficialName);
-  if (target) {
-    target.custom = newName;
-    saveTargets();
-    render(currentStationData);
-    showToast(newName ? `Renamed to "${newName}"` : "Reset to official name");
+function flat(d, out = []) {
+  if (d && typeof d === "object") {
+    if (!Array.isArray(d) && noOf(d)) out.push(d);
+    Object.values(d).forEach(v => flat(v, out));
   }
-  closeModal("editNameModal");
-  editingStationOfficialName = null;
+  return out;
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  const customNameInput = $("customNameInput");
-  if (customNameInput) {
-    customNameInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") saveCustomName();
+// parkingInfo has no names, so load station_no -> name/coords once (cached 7 days)
+async function loadNames() {
+  if (!Object.keys(names).length) {
+    try {
+      const c = JSON.parse(localStorage.getItem("yb_names2") || "null");
+      if (c && Date.now() - c.t < 6048e5) names = c.n;
+    } catch {}
+  }
+  if (!Object.keys(names).length) {
+    const r = await fetch(NAMES, { cache: "no-store" });
+    if (!r.ok) throw new Error("station list HTTP " + r.status);
+    const n = {};
+    flat(await r.json()).forEach(s => {
+      const v = s.name_tw || s.station_name || s.sna || s.name;
+      if (v) n[noOf(s)] = { n: v, la: num(s.lat), lo: num(s.lng) };
     });
+    if (!Object.keys(n).length) throw new Error("no stations found in station list");
+    names = n;
+    try { localStorage.setItem("yb_names2", JSON.stringify({ t: Date.now(), n })); } catch {}
   }
+  idx = {};
+  for (const k in names) idx[N(names[k].n)] = k;
+}
+
+// metres between two stations
+const dist = (a, b) => {
+  const r = Math.PI / 180, R = 6371e3;
+  return R * Math.hypot((b.lo - a.lo) * r * Math.cos(a.la * r), (b.la - a.la) * r);
+};
+
+// one parkingInfo request per cluster of nearby stations (anchor = first station)
+async function ask(g) {
+  const st = names[g.a];
+  if (st.la === null) throw new Error("no coordinates for " + st.n);
+  const r = await fetch(API, {
+    method: "POST",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lat: st.la, lng: st.lo, maxDistance: 320 })
+  });
+  if (r.status === 429) { const e = new Error("HTTP 429, rate limited"); e.wait = +r.headers.get("Retry-After") || 60; throw e; }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return flat(await r.json());
+}
+
+function info(s) {
+  const d = s.available_spaces_detail || {};
+  const reg = ("yb1" in d || "yb2" in d) ? (+d.yb1 || 0) + (+d.yb2 || 0) : num(s.available_spaces);
+  const ele = num(d.eyb);
+  const space = num(s.empty_spaces);
+  const a = s.status;
+  const active = a === undefined || String(a) !== "0";
+  const bikes = (reg || 0) + (ele || 0);
+  let cls = "good";
+  if (bikes === 0) cls = "empty";
+  else if (space === 0) cls = "full";
+  else if (bikes < 3) cls = "low";
+  return { reg, ele, space, active, cls };
+}
+
+function bar(v) {
+  const cap = (v.reg || 0) + (v.ele || 0) + (v.space || 0);
+  if (!cap) return "--";
+  const w = x => ((x || 0) / cap * 100).toFixed(1) + "%";
+  return `<div class="bar" title="regular / electric / spaces"><i class="r" style="width:${w(v.reg)}"></i><i class="e" style="width:${w(v.ele)}"></i><i class="s" style="width:${w(v.space)}"></i></div>`;
+}
+
+let dragSrc = null;
+function render() {
+  if (dragSrc !== null) return;
+  const tb = $("tb");
+  if (!targets.length) { tb.innerHTML = '<tr><td colspan="6">Click Add to add stations</td></tr>'; return; }
+  tb.innerHTML = targets.map((t, i) => {
+    const btns = `<span class="mob"><button ${i ? "" : "disabled"} onclick="mv(${i},-1)">Up</button>
+      <button ${i < targets.length - 1 ? "" : "disabled"} onclick="mv(${i},1)">Down</button></span>
+      <button onclick="rm(${i})">Del</button>`;
+    const h = '<span class="h" draggable="true" title="Drag to reorder"></span>';
+    const name = `<span class="n" onclick="ren(${i})" title="Click to rename">${esc(t.custom || t.official)}</span>`;
+    const s = live[idx[N(t.official)]];
+    if (!s) return `<tr class="miss" data-i="${i}"><td colspan="5">${h}<span class="dot"></span>${name} (no data)</td><td>${btns}</td></tr>`;
+    const v = info(s);
+    return `<tr class="${v.cls} ${v.active ? "" : "off"}" data-i="${i}">
+      <td>${h}<span class="dot"></span>${name}${v.active ? "" : " (inactive)"}</td>
+      <td>${v.reg ?? "--"}</td><td>${v.ele ?? "--"}</td><td>${v.space ?? "--"}</td><td class="fill">${bar(v)}</td><td>${btns}</td></tr>`;
+  }).join("");
+}
+
+// desktop drag-and-drop reorder (handle .h); touch devices use Up/Down
+const clearOver = () => $("tb").querySelectorAll("tr").forEach(r => r.classList.remove("over", "drag"));
+$("tb").addEventListener("dragstart", e => {
+  const h = e.target.closest && e.target.closest(".h");
+  if (!h) return;
+  const row = h.closest("tr");
+  dragSrc = +row.dataset.i;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", dragSrc);
+  e.dataTransfer.setDragImage(row, 0, 0);
+  row.classList.add("drag");
 });
-
-function normalize(s) {
-  return String(s || "").replace(/台/g, "臺").replace(/[\s　]/g, "").replace(/[()（）]/g, "").toLowerCase();
-}
-function first(obj, keys) {
-  for (const key of keys) {
-    if (obj[key] !== undefined && obj[key] !== null && obj[key] !== "") return obj[key];
+$("tb").addEventListener("dragover", e => {
+  if (dragSrc === null) return;
+  e.preventDefault();
+  const row = e.target.closest("tr");
+  clearOver();
+  $("tb").querySelector(`tr[data-i="${dragSrc}"]`)?.classList.add("drag");
+  if (row && +row.dataset.i !== dragSrc) row.classList.add("over");
+});
+$("tb").addEventListener("drop", e => {
+  if (dragSrc === null) return;
+  e.preventDefault();
+  const row = e.target.closest("tr");
+  const from = dragSrc;
+  dragSrc = null;
+  if (row && row.dataset.i !== undefined && +row.dataset.i !== from) {
+    targets.splice(+row.dataset.i, 0, targets.splice(from, 1)[0]);
+    save();
   }
-  return undefined;
+  render();
+});
+$("tb").addEventListener("dragend", () => { dragSrc = null; clearOver(); render(); });
+
+function mv(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= targets.length) return;
+  [targets[i], targets[j]] = [targets[j], targets[i]];
+  save(); render();
 }
-function number(value) {
-  if (value === undefined || value === null || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+function rm(i) {
+  if (!confirm("Remove \"" + (targets[i].custom || targets[i].official) + "\"?")) return;
+  targets.splice(i, 1);
+  save(); render();
 }
-function flatten(data) {
-  const result = [];
-  const seen = new WeakSet();
-  function walk(value) {
-    if (!value || typeof value !== "object" || seen.has(value)) return;
-    seen.add(value);
-    if (!Array.isArray(value)) {
-      const name = first(value, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-      if (name !== undefined) result.push(value);
-    }
-    if (Array.isArray(value)) value.forEach(walk);
-    else Object.values(value).forEach(walk);
+function ren(i) {
+  const n = prompt("Custom name (blank to reset)\n" + targets[i].official, targets[i].custom);
+  if (n === null) return;
+  targets[i].custom = n.trim();
+  save(); render();
+}
+
+let shown = 100;
+function list() {
+  const top = $("list").scrollTop;
+  const k = N($("q").value);
+  const all = Object.values(names).map(x => x.n).filter(n => N(n).includes(k)).sort((a, b) => a.localeCompare(b));
+  $("list").innerHTML = all.slice(0, shown).map(n => {
+    const added = targets.some(t => N(t.official) === N(n));
+    return `<div class="${added ? "added" : ""}" data-n="${esc(n)}">${esc(n)}${added ? " (added)" : ""}</div>`;
+  }).join("") + (all.length > shown ? `<div class="more">Show more (${all.length - shown} left)</div>` : "") || "<div>No match</div>";
+  $("list").scrollTop = top;
+}
+$("list").onclick = e => {
+  if (e.target.classList.contains("more")) { shown += 100; list(); return; }
+  const n = e.target.dataset.n;
+  if (!n || targets.some(t => N(t.official) === N(n))) return;
+  targets.push({ official: n, custom: "" });
+  save(); list(); load(true);
+};
+$("dlg").onclick = e => { if (e.target === $("dlg")) $("dlg").close(); };
+
+async function openAdd() {
+  $("q").value = "";
+  shown = 100;
+  $("dlg").showModal();
+  if (!Object.keys(names).length) {
+    $("list").textContent = "Loading...";
+    try { await loadNames(); } catch (e) { $("list").textContent = "Failed to load: " + e.message; return; }
   }
-  walk(data);
-  return result;
+  list();
+  $("q").focus();
 }
 
-function isActive(station) {
-  const act = first(station, ["act", "status", "active"]);
-  if (act === undefined) return true;
-  const s = String(act).trim().toLowerCase();
-  if (s === "1" || s === "true" || s === "active" || s === "營運中" || s === "正常") return true;
-  if (s === "0" || s === "false" || s === "inactive" || s === "暫停營運" || s === "暫停") return false;
-  const n = Number(s);
-  if (Number.isFinite(n)) return n !== 0;
-  return true;
-}
+function msg(t, err) { $("msg").textContent = t; $("msg").className = err ? "err" : ""; }
 
-function parseCounts(station) {
-  let regular = null, electric = null, total = null;
-  const detail = station.available_spaces_detail;
-  if (detail && typeof detail === "object") {
-    const yb1 = number(detail.yb1), yb2 = number(detail.yb2), eyb = number(detail.eyb);
-    if (yb1 !== null || yb2 !== null || eyb !== null) {
-      regular = (yb1 || 0) + (yb2 || 0);
-      electric = eyb || 0;
-      total = regular + electric;
-    }
-  }
-  if (total === null) {
-    total = number(first(station, ["available_rent_bikes", "sbi", "available_bikes"]));
-  }
-  return { regular, electric, total };
-}
-function returnCount(station) {
-  return number(first(station, ["available_return_bikes", "bemp", "empty_spaces", "available_return_spaces"]));
-}
-
-function saveTargets() { syncTargetsToURL(); }
-
-function numHtml(val, className) {
-  if (val === null || val === undefined || val === -1) {
-    return `<span class="num ${className}" style="color:var(--text-muted);">--</span>`;
-  }
-  if (val === 0) {
-    return `<span class="num ${className} num-zero">0</span>`;
-  }
-  return `<span class="num ${className}">${val}</span>`;
-}
-
-function clearBulkInput() {
-  $("bulkInput").value = "";
-  $("bulkInput").focus();
-}
-
-function addBulkStations() {
-  const raw = $("bulkInput").value;
-  if (!raw.trim()) {
-    showToast("Please enter at least one station name", "error");
-    return;
-  }
-  const names = raw
-    .split(/[\n\r,，、;；\s]+/)
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
-
-  if (names.length === 0) {
-    showToast("No valid station names found", "error");
-    return;
-  }
-
-  let added = 0;
-  let skipped = 0;
-  names.forEach(name => {
-    if (targets.some(t => normalize(t.official) === normalize(name))) {
-      skipped++;
-      return;
-    }
-    targets.push({ official: name, custom: "" });
-    added++;
-  });
-
-  if (added > 0) {
-    saveTargets();
-    names.forEach(name => {
-      const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name));
-      if (station && !currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name))) {
-        currentStationData.push(station);
-      }
-    });
-    render(currentStationData);
-    updateStationListUI();
-  }
-
-  let msg = `Added ${added} station${added !== 1 ? 's' : ''}`;
-  if (skipped > 0) msg += ` (${skipped} already existed)`;
-  showToast(msg, added > 0 ? "success" : "error");
-
-  if (added > 0) $("bulkInput").value = "";
-
-  const missingCount = names.filter(name => 
-    !stationCache.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(name))
-  ).length;
-  if (missingCount > 0 || !allStationsLoaded) {
-    loadData();
-  }
-}
-
-function removeStation(officialName) {
-  showConfirm(
-    "Remove Station",
-    `Remove "${officialName}" from your monitor list?`,
-    () => {
-      targets = targets.filter(t => t.official !== officialName);
-      saveTargets();
-      render(currentStationData);
-      showToast(`Removed "${officialName}"`);
-    }
-  );
-}
-
-function addStation(name) {
-  const trimmed = name.trim();
-  if (!trimmed) return;
-  if (targets.some(t => normalize(t.official) === normalize(trimmed))) {
-    showToast("Station already added", "error");
-    return;
-  }
-  targets.push({ official: trimmed, custom: "" });
-  saveTargets();
-  const station = stationCache.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed));
-  if (station) {
-    if (!currentStationData.some(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(trimmed))) {
-      currentStationData.push(station);
-    }
-    render(currentStationData);
-  } else {
-    loadData();
-  }
-  updateStationListUI();
-  showToast(`Added "${trimmed}"`);
-}
-
-function moveUp(index) {
-  if (index <= 0) return;
-  const moved = targets.splice(index, 1)[0];
-  targets.splice(index - 1, 0, moved);
-  saveTargets();
-  render(currentStationData);
-}
-function moveDown(index) {
-  if (index >= targets.length - 1) return;
-  const moved = targets.splice(index, 1)[0];
-  targets.splice(index + 1, 0, moved);
-  saveTargets();
-  render(currentStationData);
-}
-
-let dragSrcIndex = null;
-function setupDragAndDrop(tbody) {
-  const rows = tbody.querySelectorAll("tr");
-  rows.forEach((row, index) => {
-    const handle = row.querySelector(".drag-handle");
-    if (!handle) return;
-
-    row.setAttribute("draggable", "false");
-    handle.setAttribute("draggable", "true");
-    handle.addEventListener("dragstart", (e) => {
-      dragSrcIndex = index;
-      row.classList.add("dragging");
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", index);
-    });
-    handle.addEventListener("dragend", () => {
-      row.classList.remove("dragging");
-      tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
-    });
-    row.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      if (dragSrcIndex === null || dragSrcIndex === index) return;
-      row.classList.add("drag-over");
-    });
-    row.addEventListener("dragleave", () => {
-      row.classList.remove("drag-over");
-    });
-    row.addEventListener("drop", (e) => {
-      e.preventDefault();
-      row.classList.remove("drag-over");
-      if (dragSrcIndex === null || dragSrcIndex === index) return;
-      moveTarget(dragSrcIndex, index);
-      dragSrcIndex = null;
-    });
-  });
-}
-function moveTarget(fromIndex, toIndex) {
-  if (fromIndex === toIndex) return;
-  const moved = targets.splice(fromIndex, 1)[0];
-  targets.splice(toIndex, 0, moved);
-  saveTargets();
-  render(currentStationData);
-}
-
-function render(results) {
-  const tbody = $("tableBody");
-  tbody.innerHTML = "";
-  let found = 0;
-
-  if (targets.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="padding: 40px 24px; text-align: center; color: var(--text-muted); font-size: 14px; letter-spacing: 0.5px;">No stations monitored. Click the + button to add stations.</td></tr>`;
-    return 0;
-  }
-
-  const processedData = targets.map((t, index) => {
-    const station = results.find(s => normalize(first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"])) === normalize(t.official));
-    
-    if (!station) {
-      return { target: t, index, found: false, active: true, total: -1, regular: -1, electric: -1, spaces: -1, station: null, progress: null, regularPct: 0, electricPct: 0, spacePct: 0 };
-    }
-    const counts = parseCounts(station);
-    const bikes = counts.total;
-    const spaces = returnCount(station);
-    const regular = counts.regular === null ? 0 : counts.regular;
-    const electric = counts.electric === null ? 0 : counts.electric;
-    
-    let progressPercent = null;
-    let regularPct = 0;
-    let electricPct = 0;
-    let spacePct = 0;
-    if (bikes !== null && bikes !== -1 && spaces !== null && spaces !== -1) {
-      const capacity = bikes + spaces;
-      if (capacity > 0) {
-        progressPercent = Math.min(100, Math.round((bikes / capacity) * 100));
-        regularPct = Math.min(100, (regular / capacity) * 100);
-        electricPct = Math.min(100, (electric / capacity) * 100);
-        spacePct = Math.min(100, (spaces / capacity) * 100);
-        const totalPct = regularPct + electricPct + spacePct;
-        if (totalPct > 0) {
-          regularPct = (regularPct / totalPct) * 100;
-          electricPct = (electricPct / totalPct) * 100;
-          spacePct = (spacePct / totalPct) * 100;
-        }
-      } else {
-        progressPercent = 0;
-      }
-    }
-    return {
-      target: t, index, found: true,
-      active: isActive(station),
-      total: bikes === null ? -1 : bikes,
-      regular: counts.regular === null ? -1 : counts.regular,
-      electric: counts.electric === null ? -1 : counts.electric,
-      spaces: spaces === null ? -1 : spaces,
-      progress: progressPercent, regularPct, electricPct, spacePct, station
-    };
-  });
-
-  processedData.forEach(data => {
-    const tr = document.createElement("tr");
-    tr.dataset.index = data.index;
-    
-    if (!data.found) {
-      tr.innerHTML = `
-        <td colspan="5" style="color: var(--danger); font-weight: 500; letter-spacing: 0.5px;">
-          <div class="station-name">
-            <span class="drag-handle" title="Drag to reorder"><span></span></span>
-            <div class="mobile-arrows">
-              <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
-              <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
-            </div>
-            NOT FOUND: ${data.target.custom || data.target.official}
-          </div>
-        </td>
-        <td>
-          <button class="remove-btn" onclick="removeStation('${data.target.official}')">➖</button>
-        </td>
-      `;
-      tbody.appendChild(tr);
-      return;
-    }
-
-    found++;
-
-    if (!data.active) {
-      tr.classList.add("inactive");
-    } else {
-      const bikes = data.total === -1 ? null : data.total;
-      const spaces = data.spaces === -1 ? null : data.spaces;
-      if (bikes === 0 && spaces === 0) tr.classList.add("empty"); 
-      else if (bikes === 0) tr.classList.add("empty");
-      else if (spaces === 0) tr.classList.add("full");
-      else if (bikes < 3) tr.classList.add("low");
-      else tr.classList.add("good");
-    }
-
-    const regStr = data.regular === -1 ? null : data.regular;
-    const elecStr = data.electric === -1 ? null : data.electric;
-    const spacesVal = data.spaces === -1 ? null : data.spaces;
-    
-    let electricText = data.electric > 0 
-      ? `<span class="num num-electric">${data.electric}</span>` 
-      : (data.electric === 0 ? `<span class="num num-electric num-zero">0</span>` : `<span class="num" style="color:var(--text-muted);">--</span>`);
-
-    let progressHtml = '<span style="color:var(--text-muted);">--</span>';
-    if (data.progress !== null) {
-      progressHtml = `
-        <div class="progress-wrapper">
-          <div class="progress-track">
-            <div class="progress-segment regular" style="width: ${data.regularPct}%;"></div>
-            <div class="progress-segment electric" style="width: ${data.electricPct}%;"></div>
-            <div class="progress-segment space" style="width: ${data.spacePct}%;"></div>
-          </div>
-        </div>
-      `;
-    }
-
-    const displayName = data.target.custom || data.target.official;
-    const editBtnHtml = `<button class="edit-btn" onclick="event.stopPropagation(); openEditNameModal('${data.target.official}', '${data.target.custom}')" title="Rename"><svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button>`;
-
-    tr.innerHTML = `
-      <td data-label="Station">
-        <div class="station-name">
-          <span class="drag-handle" title="Drag to reorder"><span></span></span>
-          <div class="mobile-arrows">
-            <button class="arrow-btn" onclick="moveUp(${data.index})" title="Move up" ${data.index === 0 ? 'disabled' : ''}>▲</button>
-            <button class="arrow-btn" onclick="moveDown(${data.index})" title="Move down" ${data.index === targets.length - 1 ? 'disabled' : ''}>▼</button>
-          </div>
-          <span class="row-status"></span>
-          ${displayName}
-          ${editBtnHtml}
-          ${!data.active ? '<span style="margin-left:8px;font-size:10px;font-weight:600;letter-spacing:0.5px;color:var(--inactive-text);border:1px solid var(--inactive-border);padding:2px 6px;border-radius:4px;">非營運</span>' : ''}
-        </div>
-      </td>
-      <td data-label="Regular">${numHtml(regStr, 'num-regular')}</td>
-      <td data-label="Electric">${electricText}</td>
-      <td data-label="Spaces">${numHtml(spacesVal, 'num-space')}</td>
-      <td data-label="Fill" class="progress-cell">${progressHtml}</td>
-      <td>
-        <button class="remove-btn" onclick="removeStation('${data.target.official}')" title="Remove">➖</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  setupDragAndDrop(tbody);
-  return found;
-}
-
-function updateMessage() {
-  const message = $("message");
-  if (targets.length === 0) {
-    message.className = "";
-    message.textContent = "No stations monitored. Click + to add stations.";
-    return;
-  }
-}
-
-async function openAddModal() {
-  $("addModal").classList.add("active");
-  $("searchInput").value = "";
-  $("bulkInput").value = "";
-  currentFilter = "";
-  if (!allStationsLoaded || stationCache.length === 0) {
-    $("stationList").innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">Loading station list...</div>';
-    await loadAllStationsForModal();
-  } else {
-    updateStationListUI();
-  }
-  setTimeout(() => $("searchInput").focus(), 100);
-}
-async function loadAllStationsForModal() {
+let busy = false, pauseUntil = 0;
+async function load() {
+  render();
+  if (!targets.length) { msg(""); return; }
+  if (busy) return;
+  if (Date.now() < pauseUntil) { msg(`Rate limited (HTTP 429), retry in ${Math.ceil((pauseUntil - Date.now()) / 1000)}s`, true); return; }
+  busy = true;
+  $("rf").disabled = true;
   try {
-    const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const data = await response.json();
-    stationCache = flatten(data);
-    allStationsLoaded = true;
-    updateStationListUI();
-  } catch (error) {
-    $("stationList").innerHTML = `<div style="padding: 20px; text-align: center; color: var(--danger);">Failed to load: ${error.message}</div>`;
-  }
-}
-function closeModal(id) { $(id).classList.remove("active"); }
-function closeModalOnOverlay(event, id) { if (event.target === $(id)) closeModal(id); }
-
-function updateStationListUI() {
-  const listEl = $("stationList");
-  listEl.innerHTML = "";
-  if (stationCache.length === 0) {
-    listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations loaded</div>';
-    return;
-  }
-  const filtered = stationCache.filter(s => {
-    const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-    return name && normalize(name).includes(normalize(currentFilter));
-  }).sort((a, b) => {
-    const nameA = first(a, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-    const nameB = first(b, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-    return nameA.localeCompare(nameB);
-  });
-  if (filtered.length === 0) {
-    listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">No stations found</div>';
-    return;
-  }
-  filtered.forEach(station => {
-    const name = first(station, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-    const isAdded = targets.some(t => normalize(t.official) === normalize(name));
-    const item = document.createElement("div");
-    item.className = `station-item ${isAdded ? 'selected' : ''}`;
-    item.innerHTML = `
-      <span class="name">${name}</span>
-      <span class="status ${isAdded ? 'added' : ''}">${isAdded ? 'ADDED' : '+ ADD'}</span>
-    `;
-    item.onclick = () => { if (!isAdded) addStation(name); };
-    listEl.appendChild(item);
-  });
-}
-function filterStationList() {
-  currentFilter = $("searchInput").value;
-  updateStationListUI();
-}
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" || event.key === "Esc") {
-    closeModal("addModal");
-    closeModal("editNameModal");
-    closeConfirm();
-    return;
-  }
-
-  if (event.key === "Enter" && $("confirmModal").classList.contains("active")) {
-    event.preventDefault();
-    confirmAction();
-    return;
-  }
-
-  if ((event.key === "r" || event.key === "R") && !event.metaKey && !event.ctrlKey && !event.altKey) {
-    const activeTag = document.activeElement.tagName;
-    if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
-      loadData();
-    }
-  }
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-  const bulkInput = $("bulkInput");
-  if (bulkInput) {
-    bulkInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-        addBulkStations();
-      }
+    await loadNames();
+    const nos = targets.map(t => idx[N(t.official)]).filter(Boolean);
+    const groups = [];
+    nos.forEach(n => {
+      const st = names[n];
+      const g = st.la !== null && groups.find(g => names[g.a].la !== null && dist(names[g.a], st) < 300);
+      if (g) g.nos.push(n); else groups.push({ a: n, nos: [n] });
     });
-  }
-});
-
-async function loadData() {
-  if (targets.length === 0) {
-    currentStationData = [];
-    render([]);
-    $("message").className = "";
-    $("message").textContent = "No stations monitored. Click + to add stations.";
-    return;
-  }
-
-  const button = $("refresh");
-  const message = $("message");
-  button.disabled = true;
-  message.className = "";
-  message.textContent = "Fetching YouBike official data...";
-  try {
-    const response = await fetch(API + "?_=" + Date.now(), { cache: "no-store" });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const data = await response.json();
-    const results = flatten(data);
-    if (!results.length) throw new Error("Returned data format does not match expectations");
-
-    const targetSet = new Set(targets.map(t => normalize(t.official)));
-    currentStationData = results.filter(s => {
-      const name = first(s, ["station_name", "sna", "name", "stationName", "name_tw", "station"]);
-      return name && targetSet.has(normalize(name));
+    const res = await Promise.allSettled(groups.map(ask));
+    let err = "";
+    res.forEach(r => {
+      if (r.status === "fulfilled") r.value.forEach(x => { if (nos.includes(noOf(x))) live[noOf(x)] = x; });
+      else { err = r.reason.message; if (r.reason.wait) pauseUntil = Date.now() + r.reason.wait * 1000; }
     });
-
-    const found = render(currentStationData);
-    const now = new Date().toLocaleTimeString("en-US", { hour12: false });
-
-    if (found === targets.length) {
-      message.textContent = `[OK] Update successful | ${found} / ${targets.length} stations | Time: ${now}`;
-    } else {
-      message.className = "error";
-      message.textContent = `[WARN] Only found ${found} / ${targets.length} stations. Please check station names or API format.`;
-    }
-  } catch (error) {
-    message.className = "error";
-    message.textContent = "[ERR] Unable to fetch official data: " + error.message;
+    render();
+    const found = nos.filter(n => live[n]).length;
+    msg(`${found}/${targets.length} stations | ${new Date().toLocaleTimeString("en-GB")}${err ? " | " + err : ""}`, found < targets.length || !!err);
+  } catch (e) {
+    msg("Update failed: " + e.message, true);
   } finally {
-    button.disabled = false;
+    busy = false;
+    $("rf").disabled = false;
   }
 }
 
-// 設定自動刷新計時器
-function startRefreshTimer() {
-  if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = setInterval(loadData, refreshRate * 1000);
-}
+document.addEventListener("keydown", e => {
+  if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) load(true);
+});
 
-// 初始化
-loadData();
-startRefreshTimer();
+load();
+setInterval(load, rate * 1000);
 </script>
 </body>
 </html>

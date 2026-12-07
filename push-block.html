@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sokoban: Double Command</title>
+<style>
+:root{--rows:7;
+  --bg1:#eef2ff;--bg2:#e0f2fe;--card:#ffffffcc;--ink:#1e293b;--muted:#64748b;--line:#dbe3ee;
+  --wall1:#3b4558;--wall2:#262e3d;--floorA:#f1f5f9;--floorB:#e8eef5;
+  --red:#ef4444;--red2:#b91c1c;--blue:#3b82f6;--blue2:#1d4ed8;--green:#22c55e;--green2:#15803d;
+  --cols:7;--cell:max(26px,min(72px,calc((min(100vw,960px) - 40px) / var(--cols)),calc((100vh - 300px) / var(--rows))));
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(135deg,var(--bg1),var(--bg2));display:flex;justify-content:center;-webkit-tap-highlight-color:transparent}
+.app{width:100%;max-width:960px;padding:20px 16px 28px;text-align:center}
+header h1{margin:4px 0 2px;font-size:clamp(1.5rem,5vw,2.1rem);letter-spacing:-.02em;
+  background:linear-gradient(90deg,var(--red),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0 0 14px;color:var(--muted);font-size:.95rem}
+.stats{display:flex;gap:10px;justify-content:center;margin-bottom:12px}
+.stat{flex:1;max-width:150px;background:var(--card);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:0 2px 8px #0f172a0f}
+.stat small{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
+.stat b{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.stat.warn b{color:var(--red2)}
+.hint{margin:0 auto 14px;max-width:460px;padding:10px 14px;border-radius:12px;background:#fef9c3;border:1px solid #fde68a;color:#854d0e;font-size:.95rem}
+.board{position:relative;margin:0 auto;width:calc(var(--cell) * var(--cols));border-radius:18px;overflow:hidden;
+  box-shadow:0 12px 32px #0f172a2e,0 0 0 6px var(--wall2)}
+.floor{display:grid;grid-template-columns:repeat(var(--cols),var(--cell))}
+.tile{width:var(--cell);height:var(--cell);position:relative;background:var(--floorA)}
+.tile.alt{background:var(--floorB)}
+.tile.wall{background:linear-gradient(145deg,var(--wall1),var(--wall2));box-shadow:inset 0 0 0 2px #ffffff10,inset 0 -4px 0 #0000002e}
+.tile.target::after{content:"";position:absolute;inset:26%;border-radius:50%;border:4px dashed var(--green);background:#22c55e22}
+.tile.target.red::after{border-color:var(--red);background:#ef444422}
+.tile.target.blue::after{border-color:var(--blue);background:#3b82f622}
+.pieces{position:absolute;inset:0;pointer-events:none}
+.piece{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);display:grid;place-items:center;
+  transition:transform .13s ease-out}
+.piece>i{display:grid;place-items:center;width:78%;height:78%;font-style:normal;font-weight:800;font-size:calc(var(--cell) * .38);color:#fff}
+.box>i{border-radius:22%;border:3px solid;box-shadow:0 4px 0 #0003,0 6px 10px #0003,inset 0 0 0 3px #ffffff30;text-shadow:0 1px 2px #0005}
+.box.red>i{background:linear-gradient(145deg,#f87171,var(--red));border-color:var(--red2)}
+.box.blue>i{background:linear-gradient(145deg,#60a5fa,var(--blue));border-color:var(--blue2)}
+.box.yellow>i{background:linear-gradient(145deg,#fcd34d,#f59e0b);border-color:#b45309}
+.box.purple>i{background:linear-gradient(145deg,#c084fc,#9333ea);border-color:#6b21a8}
+.tile.target.yellow::after{border-color:#f59e0b;background:#f59e0b22}
+.tile.target.purple::after{border-color:#9333ea;background:#9333ea22}
+.box.done>i{outline:4px solid var(--green);outline-offset:1px}
+.player>i{border-radius:50%;background:radial-gradient(circle at 35% 30%,#475569,#0f172a);box-shadow:0 4px 0 #0003,0 6px 10px #0003;position:relative;width:70%;height:70%}
+.player>i::before,.player>i::after{content:"";position:absolute;top:34%;width:16%;height:20%;background:#fff;border-radius:50%}
+.player>i::before{left:26%}.player>i::after{right:26%}
+.status{min-height:1.4em;margin:10px 0 2px;color:var(--muted);font-size:.9rem}
+.pad{display:grid;grid-template-columns:repeat(3,68px);grid-template-areas:". up ." "left down right";gap:8px;justify-content:center;margin:10px 0}
+.pad [data-dir=up]{grid-area:up}.pad [data-dir=left]{grid-area:left}.pad [data-dir=down]{grid-area:down}.pad [data-dir=right]{grid-area:right}
+button{font:inherit;color:var(--ink);border:1px solid var(--line);background:#fff;border-radius:16px;cursor:pointer;touch-action:manipulation;
+  box-shadow:0 3px 0 #cbd5e1;transition:transform .06s,box-shadow .06s,background .15s}
+button:hover:not(:disabled){background:#f8fafc}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #cbd5e1}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pad button{height:60px;font-size:1.4rem}
+.pad [data-dir=up]{color:var(--red2)}.pad [data-dir=down]{color:var(--blue2)}
+.actions{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.actions button{padding:11px 22px;font-size:1rem;font-weight:600}
+.actions .primary{background:linear-gradient(145deg,#818cf8,#6366f1);color:#fff;border-color:#4f46e5;box-shadow:0 3px 0 #4338ca}
+.actions .primary:hover:not(:disabled){background:linear-gradient(145deg,#6366f1,#4f46e5)}
+.rules{margin:16px 0 0;color:var(--muted);font-size:.82rem;line-height:1.6}
+kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:.8em}
+.overlay{position:fixed;inset:0;background:#0f172a80;display:grid;place-items:center;padding:20px;animation:fade .2s}
+.modal{background:#fff;border-radius:24px;padding:28px 26px;max-width:340px;width:100%;box-shadow:0 20px 50px #0f172a55;animation:pop .25s}
+.modal h2{margin:0 0 6px;font-size:1.7rem}
+.modal.win h2{color:var(--green2)}.modal.lose h2{color:var(--red2)}
+.modal p{margin:0 0 18px;color:var(--muted)}
+.modal .actions{margin:0}
+
+.goals{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:-2px 0 12px;font-size:.85rem;color:var(--muted)}
+.goals span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.goals b{color:#d97706;letter-spacing:1px}
+.bigstars{display:flex;gap:6px;justify-content:center;margin:4px 0 12px;font-size:3rem;line-height:1}
+.bigstars span{color:#cbd5e1;display:inline-block}
+.bigstars span.on{color:#f59e0b;animation:starpop .5s cubic-bezier(.2,1.6,.4,1) both;text-shadow:0 3px 10px #f59e0b66}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;text-align:left}
+.details div{background:#f1f5f9;border-radius:12px;padding:8px 12px}
+.details small{display:block;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em}
+.details b{font-size:1.15rem}
+.badge{display:inline-block;margin-bottom:10px;background:#dcfce7;color:var(--green2);border-radius:999px;padding:3px 12px;font-size:.8rem;font-weight:700}
+.linkbtn{margin-top:10px;border:0;background:none;box-shadow:none;color:var(--muted);font-size:.8rem;text-decoration:underline;padding:4px}
+.linkbtn:hover:not(:disabled){background:none;color:var(--red2)}
+@keyframes starpop{from{transform:scale(0) rotate(-90deg);opacity:0}}
+.modal.wide{max-width:520px;max-height:88vh;overflow:auto}
+.chap{margin:14px 0 6px;text-align:left;font-size:.82rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.lv{padding:8px 0 6px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700}
+.lv small{font-size:.62rem;color:#d97706;letter-spacing:1px;min-height:1em}
+.lv.current{border-color:#6366f1;box-shadow:0 3px 0 #6366f1}
+.lv.locked small{color:var(--muted)}
+.modal.wide>.actions{margin-top:16px}
+.rulelist{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin:0}
+.actions.wrap{flex-wrap:wrap}
+.actions.wrap button{padding:10px 16px;font-size:.95rem}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+@media (max-width:480px){.lvgrid{gap:6px}.actions.wrap{gap:6px}.actions.wrap button{padding:10px 11px;font-size:.82rem}.modal{padding:22px 18px}.pad{grid-template-columns:repeat(3,76px)}.pad button{height:64px}}
+
+/* ---- Switches & doors ---- */
+.sw-orange{--sw:#fb923c;--sw2:#c2410c}.sw-teal{--sw:#2dd4bf;--sw2:#0f766e}.sw-pink{--sw:#f472b6;--sw2:#be185d}
+.tile.switch{box-shadow:inset 0 0 0 3px var(--sw)}
+.tile.switch::before{content:"";position:absolute;inset:24%;border-radius:50%;background:var(--sw);border:4px solid var(--sw2);
+  box-shadow:0 4px 0 var(--sw2);transition:transform .12s,box-shadow .12s,background .12s}
+.tile.switch.pressed{box-shadow:inset 0 0 0 6px var(--sw2)}
+.tile.switch.pressed::before{transform:translateY(4px);box-shadow:0 0 0 var(--sw2);background:var(--sw2)}
+.tile.target.switch::after{inset:10%}
+.tile.door{box-shadow:inset 0 0 0 3px var(--sw2)}
+.tile.door::before{content:"";position:absolute;inset:0;border:3px solid var(--sw2);border-radius:6px;
+  background:repeating-linear-gradient(90deg,var(--sw) 0 16%,var(--sw2) 16% 22%);transition:opacity .18s}
+.tile.door::after{content:"\1F512";position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cell) * .4);transition:opacity .18s}
+.tile.door.open::before{opacity:.2}
+.tile.door.open::after{opacity:0}
+.dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em;border:2px solid}
+
+/* ---- Simplified layout ---- */
+.pad{display:none}
+@media (pointer:coarse),(max-width:600px){
+  .pad{display:grid}
+  :root{--cell:max(26px,min(72px,calc((min(100vw,960px) - 40px) / var(--cols)),calc((100vh - 400px) / var(--rows))))}
+}
+.status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:-1px;padding:0}
+.goals{gap:14px;margin:-4px 0 10px}
+.goals span{background:none;border:0;padding:0}
+.rules{margin:14px 0 0}
+header{position:relative;max-width:560px;margin:0 auto}
+header{padding:0 42px}
+@media (max-width:600px){header{padding:0 34px}header h1{font-size:1.2rem;white-space:nowrap}.helpbtn{width:32px;height:32px}}
+.helpbtn{position:absolute;right:0;top:0;width:36px;height:36px;border-radius:50%;font-weight:800;font-size:1.05rem;padding:0;color:var(--muted)}
+/* ---- Tutorial ---- */
+.tut{max-width:400px;text-align:center;min-width:0;overflow:hidden}
+.tutmini{display:grid;place-items:center;min-height:120px;margin-bottom:10px}
+.board.mini{--cell:min(38px,calc((100vw - 110px) / var(--cols)));border-radius:12px;box-shadow:0 6px 18px #0f172a2e,0 0 0 4px var(--wall2)}
+.tut h2{font-size:1.4rem;margin:0 0 6px}
+.tut p{margin:0 0 12px;color:var(--ink);font-size:.95rem;line-height:1.5}
+.tutdots{display:flex;gap:7px;justify-content:center;margin:0 0 12px}
+.tutdots i{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.tutdots i.on{background:#6366f1}
+.tutkeys{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;margin:0 0 12px;font-size:.9rem;color:var(--muted)}
+/* ---- Portals ---- */
+.pt-lime{--pt:#84cc16;--pt2:#3f6212}.pt-indigo{--pt:#818cf8;--pt2:#3730a3}
+@keyframes ptspin{to{transform:rotate(360deg)}}
+.tile.portal::before{content:"";position:absolute;inset:8%;border-radius:50%;
+  background:conic-gradient(var(--pt),var(--pt2),var(--pt),var(--pt2),var(--pt));
+  -webkit-mask:radial-gradient(circle,transparent 34%,#000 38%);mask:radial-gradient(circle,transparent 34%,#000 38%);
+  animation:ptspin 3s linear infinite;box-shadow:0 0 14px var(--pt)}
+.tile.portal::after{content:attr(data-label);position:absolute;inset:0;display:grid;place-items:center;font-weight:800;
+  font-size:calc(var(--cell) * .3);color:var(--pt2)}
+.tile.portal{box-shadow:inset 0 0 0 3px var(--pt)}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Sokoban: Double Command</h1>
+    <p class="sub" id="levelLabel"></p>
+    <button class="helpbtn" id="helpBtn" aria-label="How to play" title="How to play (?)">?</button>
+  </header>
+  <section class="stats">
+    <div class="stat" id="stepsStat"><small>Steps</small><b id="steps">0</b></div>
+    <div class="stat"><small>Limit</small><b id="maxSteps">0</b></div>
+    <div class="stat"><small>Best</small><b id="bestStars">-</b></div>
+  </section>
+  <div class="goals"><span><b>&#9733;&#9733;&#9733;</b> &le; <i id="g3">0</i></span><span><b>&#9733;&#9733;</b> &le; <i id="g2">0</i></span><span><b>&#9733;</b> &le; <i id="g1">0</i></span></div>
+  <p class="hint" id="hint"></p>
+  <div class="board" id="board" aria-label="Game board">
+    <div class="floor" id="floor"></div>
+    <div class="pieces" id="pieces"></div>
+  </div>
+  <p class="status" id="status" aria-live="polite"></p>
+  <div class="pad">
+    <button data-dir="up" aria-label="Up">&#9650;</button>
+    <button data-dir="left" aria-label="Left">&#9664;</button>
+    <button data-dir="down" aria-label="Down">&#9660;</button>
+    <button data-dir="right" aria-label="Right">&#9654;</button>
+  </div>
+  <div class="actions wrap">
+    <button id="undo">&#8630; Undo</button>
+    <button id="restart" class="primary">&#8635; Restart</button>
+    <button id="levelsBtn">&#9776; Levels</button>
+  </div>
+  <p class="rules"><span id="ruleList" class="rulelist"></span></p>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" id="modal">
+    <h2 id="modalTitle"></h2>
+    <div id="winBox" hidden>
+      <div class="bigstars" id="bigStars"></div>
+      <div class="badge" id="newBest" hidden>New best!</div>
+      <div class="details">
+        <div><small>Steps used</small><b id="dSteps">0</b></div>
+        <div><small>Par (3 stars)</small><b id="dPar">0</b></div>
+        <div><small>Best steps</small><b id="dBest">0</b></div>
+        <div><small>Best rating</small><b id="dBestStars">-</b></div>
+      </div>
+    </div>
+    <p id="modalText"></p>
+    <div class="actions">
+      <button id="modalUndo">&#8630; Undo</button>
+      <button id="modalRestart" class="primary">&#8635; Retry</button>
+      <button id="modalNext" class="primary">Next &#9654;</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="selectOverlay" hidden>
+  <div class="modal wide">
+    <h2>Select Level</h2>
+    <div id="levelGrid"></div>
+    <div class="actions"><button id="selectClose" class="primary">Close</button></div>
+    <button class="linkbtn" id="resetProgress">Reset saved progress</button>
+  </div>
+</div>
+
+<div class="overlay" id="tutorialOverlay" hidden>
+  <div class="modal tut">
+    <div class="tutmini" id="tutMiniWrap"><div class="board mini" id="tutBoard"><div class="floor" id="tutFloor"></div><div class="pieces" id="tutPieces"></div></div></div>
+    <h2 id="tutTitle"></h2>
+    <p id="tutText"></p>
+    <div class="tutkeys" id="tutKeys" hidden></div>
+    <div class="tutdots" id="tutDots"></div>
+    <div class="actions"><button id="tutPrev">&#9664; Back</button><button id="tutNext" class="primary">Next &#9654;</button></div>
+    <button class="linkbtn" id="tutSkip">Skip tutorial</button>
+  </div>
+</div>
+
+<script>
+(function (global) {
+  'use strict';
+  // Coordinates: top-left is (0,0), x grows right, y grows down.
+  // Every level below was solved with BFS; `solution` is a shortest solution and `par` its length.
+  global.LEVELS = [
+    {
+      id: 1,
+      chapter: "Chapter 1: Secrets of Movement",
+      name: "The Secret of the Red Box",
+      map: ["#######","#.....#","#.....#","#.....#","#######"],
+      player: {"x":1,"y":3},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"blue","x":5,"y":3}],
+      targets: [{"color":"red","x":5,"y":2},{"color":"blue","x":4,"y":3}],
+      par: 4, twoStarMax: 5, maxSteps: 6,
+      solution: "UUDU", // optimal path found by BFS (U/D/L/R)
+      hint: "Watch out! When you move up, the red box also moves right."
+    },
+    {
+      id: 2,
+      chapter: "Chapter 1: Secrets of Movement",
+      name: "The Secret of the Blue Box",
+      map: ["#######","#.....#","#.....#","#.....#","#.....#","#######"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"blue","x":5,"y":3}],
+      targets: [{"color":"blue","x":2,"y":3}],
+      par: 3, twoStarMax: 5, maxSteps: 7,
+      solution: "DDD", // optimal path found by BFS (U/D/L/R)
+      hint: "Now watch the blue box: every time you move down, it slides one cell to the left."
+    },
+    {
+      id: 3,
+      chapter: "Chapter 1: Secrets of Movement",
+      name: "Two Commands at Once",
+      map: ["#######","#.....#","#.....#","#.....#","#.....#","#######"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"blue","x":5,"y":4}],
+      targets: [{"color":"red","x":3,"y":1},{"color":"blue","x":2,"y":4}],
+      par: 5, twoStarMax: 7, maxSteps: 9,
+      solution: "DDRUD", // optimal path found by BFS (U/D/L/R)
+      hint: "Up moves red boxes right, down moves blue boxes left. Plan your moves so both reach their rings."
+    },
+    {
+      id: 4,
+      chapter: "Chapter 1: Secrets of Movement",
+      name: "Use the Walls",
+      map: ["#######","#.....#","#.....#","#...#.#","#.....#","#######"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"red","x":1,"y":3},{"color":"blue","x":4,"y":4}],
+      targets: [{"color":"red","x":3,"y":3},{"color":"blue","x":1,"y":4}],
+      par: 5, twoStarMax: 7, maxSteps: 9,
+      solution: "UDUDD", // optimal path found by BFS (U/D/L/R)
+      hint: "A wall stops an auto-moving box. It stays put, but you still spend a step."
+    },
+    {
+      id: 5,
+      chapter: "Chapter 1: Secrets of Movement",
+      name: "First Real Test",
+      map: ["########","#......#","#....#.#","#......#","#..#...#","#......#","########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"blue","x":5,"y":3},{"color":"red","x":1,"y":5}],
+      targets: [{"color":"red","x":4,"y":5},{"color":"blue","x":2,"y":1},{"color":"red","x":3,"y":5}],
+      par: 6, twoStarMax: 8, maxSteps: 10,
+      solution: "RDDDUU", // optimal path found by BFS (U/D/L/R)
+      hint: "Push boxes with your body, and let the auto moves do the rest."
+    },
+    {
+      id: 6,
+      chapter: "Chapter 2: Space Traps",
+      name: "Narrow Passage",
+      map: ["#########","#.......#","#.#.#.#.#","#.......#","#.#.#.#.#","#.......#","#########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":3},{"color":"blue","x":6,"y":3}],
+      targets: [{"color":"red","x":3,"y":5},{"color":"blue","x":3,"y":3}],
+      par: 7, twoStarMax: 9, maxSteps: 11,
+      solution: "DURRDDD", // optimal path found by BFS (U/D/L/R)
+      hint: "Corridors leave little room. Count every cell before you move."
+    },
+    {
+      id: 7,
+      chapter: "Chapter 2: Space Traps",
+      name: "Boxes in the Way",
+      map: ["########","#......#","#......#","#......#","#......#","########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"red","x":3,"y":2},{"color":"blue","x":4,"y":4}],
+      targets: [{"color":"red","x":5,"y":4},{"color":"red","x":6,"y":3},{"color":"blue","x":1,"y":4}],
+      par: 8, twoStarMax: 10, maxSteps: 12,
+      solution: "RRDUDDUU", // optimal path found by BFS (U/D/L/R)
+      hint: "Boxes cannot pass through each other. The front box in a group moves first."
+    },
+    {
+      id: 8,
+      chapter: "Chapter 2: Space Traps",
+      name: "Wall Control",
+      map: ["########","#......#","#.##.#.#","#......#","#.##.#.#","#......#","########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":3},{"color":"blue","x":5,"y":3}],
+      targets: [{"color":"red","x":4,"y":4},{"color":"blue","x":2,"y":5}],
+      par: 9, twoStarMax: 11, maxSteps: 13,
+      solution: "RRRDDDUUD", // optimal path found by BFS (U/D/L/R)
+      hint: "Use the pillars to park boxes exactly where you want them."
+    },
+    {
+      id: 9,
+      chapter: "Chapter 2: Space Traps",
+      name: "Order Matters",
+      map: ["########","#......#","#...#..#","#......#","#...#..#","#......#","########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"blue","x":2,"y":3},{"color":"red","x":4,"y":3}],
+      targets: [{"color":"red","x":3,"y":5},{"color":"blue","x":1,"y":4},{"color":"red","x":6,"y":3}],
+      par: 9, twoStarMax: 11, maxSteps: 13,
+      solution: "DDUURRDDD", // optimal path found by BFS (U/D/L/R)
+      hint: "Push the right box first, or you will block yourself."
+    },
+    {
+      id: 10,
+      chapter: "Chapter 2: Space Traps",
+      name: "Trap Room",
+      map: ["#########","#.......#","#...#...#","#...#...#","#.......#","#.......#","#########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"red","x":6,"y":2},{"color":"blue","x":2,"y":4}],
+      targets: [{"color":"red","x":4,"y":4},{"color":"red","x":7,"y":2},{"color":"blue","x":1,"y":2}],
+      par: 10, twoStarMax: 12, maxSteps: 14,
+      solution: "RDDRDDLLUU", // optimal path found by BFS (U/D/L/R)
+      hint: "Chapter test: several boxes, several walls."
+    },
+    {
+      id: 11,
+      chapter: "Chapter 3: Double Chains",
+      name: "Going Up",
+      map: ["#######","#.....#","#.....#","#.....#","#.....#","#.....#","#######"],
+      player: {"x":4,"y":5},
+      boxes: [{"color":"yellow","x":3,"y":3},{"color":"red","x":2,"y":4}],
+      targets: [{"color":"yellow","x":5,"y":1},{"color":"red","x":5,"y":3}],
+      par: 8, twoStarMax: 10, maxSteps: 12,
+      solution: "LLUUUURR", // optimal path found by BFS (U/D/L/R)
+      hint: "New! Yellow boxes slide up when you move left."
+    },
+    {
+      id: 12,
+      chapter: "Chapter 3: Double Chains",
+      name: "Going Down",
+      map: ["#######","#.....#","#.....#","#.....#","#.....#","#.....#","#######"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"purple","x":3,"y":2},{"color":"blue","x":4,"y":4}],
+      targets: [{"color":"purple","x":4,"y":5},{"color":"blue","x":1,"y":2}],
+      par: 9, twoStarMax: 11, maxSteps: 13,
+      solution: "DDDDUURRR", // optimal path found by BFS (U/D/L/R)
+      hint: "New! Purple boxes slide down when you move right."
+    },
+    {
+      id: 13,
+      chapter: "Chapter 3: Double Chains",
+      name: "Three Commands",
+      map: ["#########","#.......#","#.......#","#.......#","#.......#","#.......#","#########"],
+      player: {"x":4,"y":3},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":6,"y":2},{"color":"purple","x":2,"y":4}],
+      targets: [{"color":"red","x":6,"y":5},{"color":"yellow","x":6,"y":1},{"color":"purple","x":1,"y":4}],
+      par: 9, twoStarMax: 11, maxSteps: 13,
+      solution: "UUDDDLLUU", // optimal path found by BFS (U/D/L/R)
+      hint: "Red, yellow and purple at once. Each move triggers exactly one color."
+    },
+    {
+      id: 14,
+      chapter: "Chapter 3: Double Chains",
+      name: "Chain Reaction",
+      map: ["#########","#.......#","#..#....#","#.......#","#.......#","#########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"yellow","x":2,"y":2},{"color":"red","x":5,"y":2},{"color":"purple","x":3,"y":3},{"color":"blue","x":6,"y":3}],
+      targets: [{"color":"yellow","x":3,"y":3},{"color":"red","x":7,"y":2},{"color":"purple","x":5,"y":4},{"color":"blue","x":4,"y":1}],
+      par: 10, twoStarMax: 12, maxSteps: 14,
+      solution: "RDDLRDRRUU", // optimal path found by BFS (U/D/L/R)
+      hint: "One move can set several things in motion. Look ahead."
+    },
+    {
+      id: 15,
+      chapter: "Chapter 3: Double Chains",
+      name: "Double Chain",
+      map: ["#########","#.......#","#...#...#","#.......#","#...#...#","#.......#","#########"],
+      player: {"x":4,"y":3},
+      boxes: [{"color":"yellow","x":2,"y":2},{"color":"red","x":6,"y":2},{"color":"blue","x":6,"y":4},{"color":"purple","x":2,"y":5}],
+      targets: [{"color":"yellow","x":2,"y":1},{"color":"red","x":7,"y":2},{"color":"blue","x":5,"y":3},{"color":"purple","x":6,"y":5}],
+      par: 10, twoStarMax: 12, maxSteps: 14,
+      solution: "LDLLDRRRRU", // optimal path found by BFS (U/D/L/R)
+      hint: "Chapter test: all four colors share one small room."
+    },
+    {
+      id: 16,
+      chapter: "Chapter 4: Complex Decisions",
+      name: "Crowded Floor",
+      map: ["#########","#.......#","#.......#","#.......#","#.......#","#.......#","#########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":4,"y":2},{"color":"blue","x":2,"y":4}],
+      targets: [{"color":"red","x":7,"y":4},{"color":"yellow","x":5,"y":1},{"color":"blue","x":1,"y":5}],
+      par: 11, twoStarMax: 13, maxSteps: 14,
+      solution: "RDDLDRRUUUR", // optimal path found by BFS (U/D/L/R)
+      hint: "Three boxes, little space."
+    },
+    {
+      id: 17,
+      chapter: "Chapter 4: Complex Decisions",
+      name: "Tight Squeeze",
+      map: ["#########","#.......#","#.#.#.#.#","#.......#","#.#.#.#.#","#.......#","#########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":3},{"color":"yellow","x":4,"y":3},{"color":"blue","x":6,"y":3}],
+      targets: [{"color":"red","x":4,"y":3},{"color":"yellow","x":3,"y":2},{"color":"blue","x":3,"y":5}],
+      par: 12, twoStarMax: 14, maxSteps: 15,
+      solution: "RRRRDDLRDUUD", // optimal path found by BFS (U/D/L/R)
+      hint: "Only one route works. Keep the middle clear."
+    },
+    {
+      id: 18,
+      chapter: "Chapter 4: Complex Decisions",
+      name: "Mutual Blocking",
+      map: ["#########","#.......#","#.......#","#.......#","#.......#","#.......#","#########"],
+      player: {"x":4,"y":3},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"red","x":3,"y":2},{"color":"blue","x":5,"y":2},{"color":"yellow","x":2,"y":4}],
+      targets: [{"color":"red","x":5,"y":4},{"color":"red","x":7,"y":1},{"color":"blue","x":1,"y":4},{"color":"yellow","x":1,"y":1}],
+      par: 12, twoStarMax: 14, maxSteps: 15,
+      solution: "LUUDDLUURDLD", // optimal path found by BFS (U/D/L/R)
+      hint: "Boxes that move together can also block each other."
+    },
+    {
+      id: 19,
+      chapter: "Chapter 4: Complex Decisions",
+      name: "Precise Order",
+      map: ["##########","#........#","#...#....#","#...#....#","#...#....#","#...#....#","#........#","##########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":6,"y":2},{"color":"blue","x":2,"y":4}],
+      targets: [{"color":"red","x":7,"y":1},{"color":"yellow","x":6,"y":4},{"color":"blue","x":1,"y":5}],
+      par: 13, twoStarMax: 15, maxSteps: 16,
+      solution: "DDDURRUURRRDD", // optimal path found by BFS (U/D/L/R)
+      hint: "The order of your moves decides everything."
+    },
+    {
+      id: 20,
+      chapter: "Chapter 4: Complex Decisions",
+      name: "The Gauntlet",
+      map: ["##########","#........#","#....#...#","#....#...#","#....#...#","#........#","##########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":7,"y":2},{"color":"blue","x":2,"y":4},{"color":"purple","x":7,"y":4}],
+      targets: [{"color":"red","x":8,"y":1},{"color":"yellow","x":7,"y":1},{"color":"blue","x":1,"y":5},{"color":"purple","x":7,"y":5}],
+      par: 13, twoStarMax: 15, maxSteps: 16,
+      solution: "DDDURRUURRRRL", // optimal path found by BFS (U/D/L/R)
+      hint: "Chapter test: strict step limit."
+    },
+    {
+      id: 21,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Zigzag",
+      map: ["##########","#........#","#..#...#.#","#..#..##.#","#..#.....#","#........#","##########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":6,"y":2},{"color":"blue","x":2,"y":4},{"color":"purple","x":6,"y":4}],
+      targets: [{"color":"red","x":5,"y":5},{"color":"yellow","x":8,"y":1},{"color":"blue","x":1,"y":4},{"color":"purple","x":6,"y":5}],
+      par: 14, twoStarMax: 16, maxSteps: 17,
+      solution: "RDDDUUULRRRRRR", // optimal path found by BFS (U/D/L/R)
+      hint: "Final chapter. Everything you learned applies."
+    },
+    {
+      id: 22,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Crossroads",
+      map: ["##########","#...#....#","#...#....#","#...#....#","#.......##","#...#....#","#...#....#","#...#....#","##########"],
+      player: {"x":1,"y":4},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":6,"y":2},{"color":"purple","x":6,"y":5},{"color":"blue","x":2,"y":6}],
+      targets: [{"color":"red","x":3,"y":1},{"color":"yellow","x":6,"y":1},{"color":"purple","x":6,"y":7},{"color":"blue","x":1,"y":1}],
+      par: 14, twoStarMax: 16, maxSteps: 17,
+      solution: "DRDDLUUUUUDRRU", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 23,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Long Way Round",
+      map: ["##########","#........#","#.##..##.#","#........#","#.##..##.#","#........#","##########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":3},{"color":"yellow","x":4,"y":3},{"color":"blue","x":6,"y":3},{"color":"purple","x":8,"y":3}],
+      targets: [{"color":"red","x":7,"y":5},{"color":"yellow","x":4,"y":5},{"color":"blue","x":1,"y":1},{"color":"purple","x":8,"y":5}],
+      par: 15, twoStarMax: 17, maxSteps: 18,
+      solution: "RRRDDDUUDUDRDUU", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 24,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Locked In",
+      map: ["#########","#.#...#.#","#.......#","#.......#","#.......#","#.#...#.#","#########"],
+      player: {"x":4,"y":3},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":4,"y":2},{"color":"blue","x":2,"y":4}],
+      targets: [{"color":"red","x":5,"y":1},{"color":"yellow","x":1,"y":1},{"color":"blue","x":1,"y":5}],
+      par: 15, twoStarMax: 17, maxSteps: 18,
+      solution: "RUULDRDLLULDLDU", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 25,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Switchyard",
+      map: ["##########","#........#","#...#....#","#...#....#","#...##...#","#........#","##########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":6,"y":2},{"color":"blue","x":2,"y":3},{"color":"purple","x":6,"y":3}],
+      targets: [{"color":"red","x":8,"y":1},{"color":"yellow","x":2,"y":1},{"color":"blue","x":1,"y":4},{"color":"purple","x":6,"y":5}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "DDRUURRRRRDLULLL", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 26,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Pressure",
+      map: ["##########","#........#","#.##..##.#","#........#","#........#","#........#","#.##..##.#","##########"],
+      player: {"x":4,"y":4},
+      boxes: [{"color":"red","x":2,"y":1},{"color":"blue","x":7,"y":1},{"color":"yellow","x":3,"y":3},{"color":"purple","x":6,"y":3}],
+      targets: [{"color":"red","x":4,"y":1},{"color":"blue","x":5,"y":1},{"color":"yellow","x":8,"y":1},{"color":"purple","x":1,"y":5}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "LLURRRRRDDLLLLLU", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 27,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Maze Runner",
+      map: ["###########","#.........#","#.#.#.#.#.#","#.........#","#.#.#.#.#.#","#.........#","#.#.#.#.#.#","###########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":3},{"color":"yellow","x":5,"y":3},{"color":"blue","x":8,"y":3},{"color":"purple","x":4,"y":5}],
+      targets: [{"color":"red","x":6,"y":1},{"color":"yellow","x":6,"y":5},{"color":"blue","x":2,"y":1},{"color":"purple","x":3,"y":6}],
+      par: 17, twoStarMax: 19, maxSteps: 20,
+      solution: "RRRRDDDUUDDDLRUUU", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 28,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Five Boxes",
+      map: ["###########","#.........#","#.........#","#...#.#...#","#.........#","#...#.#...#","#.........#","###########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":5,"y":2},{"color":"blue","x":8,"y":2},{"color":"purple","x":2,"y":4}],
+      targets: [{"color":"red","x":7,"y":1},{"color":"yellow","x":5,"y":6},{"color":"blue","x":2,"y":1},{"color":"purple","x":3,"y":6}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "DDDRURUURRDDUDDD", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 29,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "Almost There",
+      map: ["###########","#...#.....#","#...#.....#","#.....#...#","#...#.....#","#...#.....#","#.........#","###########"],
+      player: {"x":1,"y":4},
+      boxes: [{"color":"red","x":2,"y":1},{"color":"blue","x":8,"y":1},{"color":"yellow","x":6,"y":2},{"color":"blue","x":2,"y":3},{"color":"purple","x":8,"y":3}],
+      targets: [{"color":"red","x":3,"y":1},{"color":"blue","x":5,"y":1},{"color":"yellow","x":9,"y":6},{"color":"blue","x":1,"y":1},{"color":"purple","x":8,"y":6}],
+      par: 17, twoStarMax: 19, maxSteps: 20,
+      solution: "RUUDRRRURRRURDDDD", // optimal path found by BFS (U/D/L/R)
+      hint: ""
+    },
+    {
+      id: 30,
+      chapter: "Chapter 5: The Ultimate Challenge",
+      name: "The Final Command",
+      map: ["###########","#.........#","#.....#...#","#...#.#...#","#...#.....#","#...#.#...#","#.........#","###########"],
+      player: {"x":1,"y":1},
+      boxes: [{"color":"red","x":2,"y":2},{"color":"yellow","x":4,"y":2},{"color":"blue","x":8,"y":2},{"color":"blue","x":2,"y":4},{"color":"purple","x":6,"y":4}],
+      targets: [{"color":"red","x":4,"y":1},{"color":"yellow","x":5,"y":1},{"color":"blue","x":6,"y":1},{"color":"blue","x":1,"y":5},{"color":"purple","x":7,"y":6}],
+      par: 18, twoStarMax: 20, maxSteps: 21,
+      solution: "DDDURRURLRRDDRRUUD", // optimal path found by BFS (U/D/L/R)
+      hint: "The last puzzle. Good luck!"
+    },
+    {
+      id: 31,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "The First Switch",
+      map: ["#########", "#...#...#", "#.......#", "#...#...#", "#########"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"red","x":7,"y":2}],
+      targets: [{"color":"red","x":7,"y":3}],
+      switches: [{"color":"orange","x":3,"y":2}],
+      doors: [{"color":"orange","x":4,"y":2}],
+      par: 8, twoStarMax: 10, maxSteps: 11,
+      solution: "RRRRURRD", // optimal path found by BFS (U/D/L/R)
+      hint: "Step on the orange switch and the orange door opens. A door also stays open while something is standing in it."
+    },
+    {
+      id: 32,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Weight on the Switch",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"blue","x":3,"y":3},{"color":"yellow","x":8,"y":3}],
+      targets: [{"color":"blue","x":1,"y":3},{"color":"yellow","x":9,"y":2}],
+      switches: [{"color":"orange","x":1,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 13, twoStarMax: 15, maxSteps: 16,
+      solution: "UDUDRLRRRRRRR", // optimal path found by BFS (U/D/L/R)
+      hint: "A box on a switch holds the door open. Slide the blue box onto the switch, then walk through."
+    },
+    {
+      id: 33,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Two Switches, One Door",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 2, "y": 2},
+      boxes: [{"color":"blue","x":4,"y":1},{"color":"blue","x":5,"y":3},{"color":"yellow","x":8,"y":2}],
+      targets: [{"color":"blue","x":1,"y":1},{"color":"blue","x":1,"y":3},{"color":"yellow","x":8,"y":3}],
+      switches: [{"color":"orange","x":1,"y":1},{"color":"orange","x":1,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "UDUDRUDUDRRRRURD", // optimal path found by BFS (U/D/L/R)
+      hint: "A door with several switches opens only while every one of them is held at the same time."
+    },
+    {
+      id: 34,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Pass It Through",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"blue","x":3,"y":3},{"color":"yellow","x":5,"y":3}],
+      targets: [{"color":"blue","x":1,"y":3},{"color":"yellow","x":7,"y":1}],
+      switches: [{"color":"orange","x":1,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 12, twoStarMax: 14, maxSteps: 15,
+      solution: "UDUDRLRRRRRL", // optimal path found by BFS (U/D/L/R)
+      hint: "Boxes can go through open doors too. Let one box hold the switch while you push another through."
+    },
+    {
+      id: 35,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Two Colours",
+      map: ["###############", "#....#....#...#", "#.............#", "#....#....#...#", "###############"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"blue","x":4,"y":1},{"color":"yellow","x":7,"y":3},{"color":"blue","x":11,"y":2}],
+      targets: [{"color":"blue","x":1,"y":1},{"color":"yellow","x":7,"y":1},{"color":"blue","x":13,"y":2}],
+      switches: [{"color":"orange","x":1,"y":1},{"color":"teal","x":7,"y":1}],
+      doors: [{"color":"orange","x":5,"y":2},{"color":"teal","x":10,"y":2}],
+      par: 19, twoStarMax: 21, maxSteps: 22,
+      solution: "UDRLRRRULDRRRRRRRRR", // optimal path found by BFS (U/D/L/R)
+      hint: "Every colour has its own switches and doors. An orange switch never opens a teal door."
+    },
+    {
+      id: 36,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Slide Through",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"purple","x":2,"y":1},{"color":"red","x":4,"y":2}],
+      targets: [{"color":"purple","x":3,"y":3},{"color":"red","x":9,"y":2}],
+      switches: [{"color":"orange","x":2,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 14, twoStarMax: 16, maxSteps: 17,
+      solution: "UDDRRUUDLLDRUU", // optimal path found by BFS (U/D/L/R)
+      hint: "The door opens the moment you step on the switch, so a sliding box can slip through in the very same step."
+    },
+    {
+      id: 37,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Hands and Boxes",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"yellow","x":2,"y":2},{"color":"blue","x":3,"y":3},{"color":"yellow","x":8,"y":3}],
+      targets: [{"color":"yellow","x":7,"y":1},{"color":"blue","x":1,"y":3},{"color":"yellow","x":9,"y":3}],
+      switches: [{"color":"orange","x":5,"y":2},{"color":"orange","x":1,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "UDUDRRRRRLRRRURD", // optimal path found by BFS (U/D/L/R)
+      hint: "This door has two switches. Stand on one yourself and let a box hold the other."
+    },
+    {
+      id: 38,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Up Through the Gate",
+      map: ["#######", "#.....#", "#.....#", "###.###", "#.....#", "#.....#", "#.....#", "#######"],
+      player: {"x": 1, "y": 6},
+      boxes: [{"color":"yellow","x":4,"y":4},{"color":"blue","x":4,"y":6}],
+      targets: [{"color":"yellow","x":4,"y":1},{"color":"blue","x":3,"y":6}],
+      switches: [{"color":"teal","x":3,"y":5}],
+      doors: [{"color":"teal","x":3,"y":3}],
+      par: 15, twoStarMax: 17, maxSteps: 18,
+      solution: "URRRRULDLUUULUR", // optimal path found by BFS (U/D/L/R)
+      hint: "Doors work in every direction. Pressing Left slides yellow boxes up, straight through an open door."
+    },
+    {
+      id: 39,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Double Gate",
+      map: ["############", "#.....##...#", "#..........#", "#.....##...#", "############"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"blue","x":3,"y":3},{"color":"yellow","x":4,"y":3},{"color":"blue","x":9,"y":2}],
+      targets: [{"color":"blue","x":1,"y":3},{"color":"yellow","x":4,"y":1},{"color":"blue","x":9,"y":1}],
+      switches: [{"color":"teal","x":4,"y":1},{"color":"orange","x":1,"y":3}],
+      doors: [{"color":"orange","x":6,"y":2},{"color":"teal","x":7,"y":2}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "UDRLRRDRURRRRRDU", // optimal path found by BFS (U/D/L/R)
+      hint: "Two doors back to back. Both must be held open at the same time."
+    },
+    {
+      id: 40,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Runaway Red",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x": 1, "y": 3},
+      boxes: [{"color":"red","x":3,"y":2},{"color":"yellow","x":4,"y":2},{"color":"blue","x":8,"y":3}],
+      targets: [{"color":"red","x":1,"y":2},{"color":"yellow","x":7,"y":1},{"color":"blue","x":7,"y":3}],
+      switches: [{"color":"orange","x":1,"y":2}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      par: 17, twoStarMax: 19, maxSteps: 20,
+      solution: "UURRRDRDLULLRRRRL", // optimal path found by BFS (U/D/L/R)
+      hint: "Careful: every Up press slides red boxes to the right, which can knock a red box off its switch."
+    },
+    {
+      id: 41,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Team Effort",
+      map: ["###############", "#....#....#...#", "#.............#", "#....#....#...#", "###############"],
+      player: {"x": 1, "y": 2},
+      boxes: [{"color":"blue","x":4,"y":1},{"color":"yellow","x":7,"y":3},{"color":"purple","x":12,"y":1}],
+      targets: [{"color":"blue","x":1,"y":1},{"color":"yellow","x":7,"y":1},{"color":"purple","x":13,"y":3}],
+      switches: [{"color":"orange","x":1,"y":1},{"color":"teal","x":7,"y":1},{"color":"teal","x":9,"y":2}],
+      doors: [{"color":"orange","x":5,"y":2},{"color":"teal","x":10,"y":2}],
+      par: 20, twoStarMax: 22, maxSteps: 23,
+      solution: "UDRLRRRULDRRRRRRRRDR", // optimal path found by BFS (U/D/L/R)
+      hint: "Two colours, and the teal door needs both a box and you. Combine everything you have learned."
+    },
+    {
+      id: 42,
+      chapter: "Chapter 6: Switches and Doors",
+      name: "Master Switch",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "####.######", "#.........#", "#.........#", "###########"],
+      player: {"x": 1, "y": 6},
+      boxes: [{"color":"yellow","x":4,"y":5},{"color":"purple","x":2,"y":2},{"color":"yellow","x":7,"y":3}],
+      targets: [{"color":"yellow","x":2,"y":1},{"color":"purple","x":2,"y":3},{"color":"yellow","x":9,"y":1}],
+      switches: [{"color":"orange","x":2,"y":3},{"color":"teal","x":4,"y":6}],
+      doors: [{"color":"orange","x":6,"y":2},{"color":"teal","x":4,"y":4}],
+      par: 19, twoStarMax: 21, maxSteps: 22,
+      solution: "RLRRRUUUURRRRLLLULL", // optimal path found by BFS (U/D/L/R)
+      hint: "The last gate of the chapter. Two doors, two colours, three boxes. Take it one door at a time."
+    },
+    {
+      id: 43,
+      chapter: "Chapter 7: Portals",
+      name: "First Portal",
+      map: ["###########", "#.....#...#", "#.....#...#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"yellow","x":9,"y":2}],
+      targets: [{"color":"yellow","x":9,"y":3}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2}],
+      par: 6, twoStarMax: 8, maxSteps: 9,
+      solution: "RRRURD", // optimal path found by BFS (U/D/L/R)
+      hint: "Step into a portal and you come out of its partner. It is the only way into the other room."
+    },
+    {
+      id: 44,
+      chapter: "Chapter 7: Portals",
+      name: "Box Express",
+      map: ["###########", "#.....#...#", "#.....#...#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"yellow","x":2,"y":2}],
+      targets: [{"color":"yellow","x":9,"y":1}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2}],
+      par: 8, twoStarMax: 10, maxSteps: 11,
+      solution: "RRLRRLUR", // optimal path found by BFS (U/D/L/R)
+      hint: "Boxes can use portals too. Push the yellow box into the portal and it appears at the other end."
+    },
+    {
+      id: 45,
+      chapter: "Chapter 7: Portals",
+      name: "Blocked Exit",
+      map: ["###########", "#.....#...#", "#.....#...#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"yellow","x":2,"y":2},{"color":"blue","x":8,"y":2}],
+      targets: [{"color":"blue","x":7,"y":1},{"color":"yellow","x":8,"y":1}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2}],
+      par: 10, twoStarMax: 12, maxSteps: 13,
+      solution: "UDRRLRRDLU", // optimal path found by BFS (U/D/L/R)
+      hint: "A portal will not work while its exit is blocked. Something has to move out of the way first."
+    },
+    {
+      id: 46,
+      chapter: "Chapter 7: Portals",
+      name: "Two Pairs",
+      map: ["###############", "#.....#...#...#", "#.....#...#...#", "#.....#...#...#", "###############"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"red","x":3,"y":2}],
+      targets: [{"color":"red","x":13,"y":3}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"indigo","x":9,"y":1},{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2},{"color":"indigo","x":12,"y":2}],
+      par: 12, twoStarMax: 14, maxSteps: 15,
+      solution: "RRUDRDRUUURD", // optimal path found by BFS (U/D/L/R)
+      hint: "Lime and indigo portals are two separate pairs. Each pair only connects to itself."
+    },
+    {
+      id: 47,
+      chapter: "Chapter 7: Portals",
+      name: "Red Express",
+      map: ["###########", "#.....#...#", "#.....#...#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"yellow","x":3,"y":1},{"color":"red","x":3,"y":2}],
+      targets: [{"color":"yellow","x":5,"y":1},{"color":"red","x":9,"y":1}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2}],
+      par: 10, twoStarMax: 12, maxSteps: 13,
+      solution: "UDURRRDDRU", // optimal path found by BFS (U/D/L/R)
+      hint: "Sliding boxes use portals too. Red slides into the lime portal and pops out on the other side."
+    },
+    {
+      id: 48,
+      chapter: "Chapter 7: Portals",
+      name: "Portal and Switch",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"red","x":3,"y":2},{"color":"purple","x":4,"y":2}],
+      targets: [{"color":"red","x":8,"y":2},{"color":"purple","x":5,"y":3}],
+      switches: [{"color":"orange","x":9,"y":1}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      portals: [{"color":"lime","x":4,"y":1},{"color":"lime","x":8,"y":3}],
+      par: 13, twoStarMax: 15, maxSteps: 16,
+      solution: "DRRRUUURUDUDU", // optimal path found by BFS (U/D/L/R)
+      hint: "Teleport past the door, press the switch, and let a sliding box follow through."
+    },
+    {
+      id: 49,
+      chapter: "Chapter 7: Portals",
+      name: "Portal Shuffle",
+      map: ["###########", "#.....#...#", "#.....#...#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"purple","x":3,"y":1},{"color":"yellow","x":2,"y":2}],
+      targets: [{"color":"purple","x":7,"y":3},{"color":"yellow","x":9,"y":1}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "RRLURRDLURDUDRDL", // optimal path found by BFS (U/D/L/R)
+      hint: "Pushing and sliding together. Watch which colour slides into which portal."
+    },
+    {
+      id: 50,
+      chapter: "Chapter 7: Portals",
+      name: "Portal Relay",
+      map: ["###############", "#.....#...#...#", "#.....#...#...#", "#.....#...#...#", "###############"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"yellow","x":2,"y":2},{"color":"blue","x":9,"y":2}],
+      targets: [{"color":"yellow","x":11,"y":1},{"color":"blue","x":5,"y":2}],
+      switches: [],
+      doors: [],
+      portals: [{"color":"indigo","x":9,"y":1},{"color":"lime","x":4,"y":2},{"color":"lime","x":8,"y":2},{"color":"indigo","x":12,"y":2}],
+      par: 16, twoStarMax: 18, maxSteps: 19,
+      solution: "RRULDRRLURLRRRUL", // optimal path found by BFS (U/D/L/R)
+      hint: "Two pairs in a row. Boxes can hop from one room to the next."
+    },
+    {
+      id: 51,
+      chapter: "Chapter 7: Portals",
+      name: "Gate Keeper",
+      map: ["###########", "#.....#...#", "#.........#", "#.....#...#", "###########"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"red","x":4,"y":2},{"color":"blue","x":9,"y":2},{"color":"yellow","x":4,"y":3}],
+      targets: [{"color":"red","x":8,"y":2},{"color":"blue","x":7,"y":1},{"color":"yellow","x":9,"y":3}],
+      switches: [{"color":"orange","x":9,"y":1}],
+      doors: [{"color":"orange","x":6,"y":2}],
+      portals: [{"color":"lime","x":4,"y":1},{"color":"lime","x":8,"y":3}],
+      par: 14, twoStarMax: 16, maxSteps: 17,
+      solution: "URRRRULLDRDUUU", // optimal path found by BFS (U/D/L/R)
+      hint: "Switch, door, portal and sliding boxes all in one room."
+    },
+    {
+      id: 52,
+      chapter: "Chapter 7: Portals",
+      name: "Portal Master",
+      map: ["###############", "#....#....#...#", "#.............#", "#....#....#...#", "###############"],
+      player: {"x":1,"y":2},
+      boxes: [{"color":"blue","x":4,"y":1},{"color":"yellow","x":7,"y":3},{"color":"purple","x":2,"y":2}],
+      targets: [{"color":"blue","x":1,"y":1},{"color":"yellow","x":7,"y":1},{"color":"purple","x":13,"y":3}],
+      switches: [{"color":"orange","x":1,"y":1},{"color":"teal","x":7,"y":1}],
+      doors: [{"color":"orange","x":5,"y":2},{"color":"teal","x":10,"y":2}],
+      portals: [{"color":"lime","x":3,"y":3},{"color":"lime","x":12,"y":3}],
+      par: 20, twoStarMax: 22, maxSteps: 23,
+      solution: "UDRLRRRULDRRRRRRRRDR", // optimal path found by BFS (U/D/L/R)
+      hint: "The final test of the chapter: two doors, two switches, a portal pair and three boxes."
+    }
+  ];
+})(window);
+</script>
+<script>
+(function () {
+  'use strict';
+
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  // Player direction -> triggered auto-move
+  const AUTO = {
+    up: { color: 'red', dx: 1, dy: 0 },
+    down: { color: 'blue', dx: -1, dy: 0 },
+    left: { color: 'yellow', dx: 0, dy: -1 },
+    right: { color: 'purple', dx: 0, dy: 1 }
+  };
+  const ARROWS = { red: '\u2192', blue: '\u2190', yellow: '\u2191', purple: '\u2193' };
+  const RULE_TEXT = {
+    red: ['\u25B2 Up', 'red slides right'],
+    blue: ['\u25BC Down', 'blue slides left'],
+    yellow: ['\u25C0 Left', 'yellow slides up'],
+    purple: ['\u25B6 Right', 'purple slides down']
+  };
+  const KEYS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', W: 'up', s: 'down', S: 'down', a: 'left', A: 'left', d: 'right', D: 'right'
+  };
+
+  // ---------- State ----------
+  function createState(level) {
+    return {
+      player: { x: level.player.x, y: level.player.y },
+      boxes: level.boxes.map(b => ({ color: b.color, x: b.x, y: b.y })),
+      steps: 0,
+      over: null // null | 'win' | 'lose'
+    };
+  }
+  function cloneState(s) {
+    return {
+      player: { x: s.player.x, y: s.player.y },
+      boxes: s.boxes.map(b => ({ color: b.color, x: b.x, y: b.y })),
+      steps: s.steps,
+      over: s.over
+    };
+  }
+
+  // ---------- Collision checks ----------
+  function isWall(level, x, y) {
+    return y < 0 || y >= level.map.length || x < 0 || x >= level.map[0].length || level.map[y][x] === '#';
+  }
+  function boxAt(state, x, y) {
+    return state.boxes.find(b => b.x === x && b.y === y) || null;
+  }
+  // ---------- Switches & doors ----------
+  // A cell is occupied when the player or any box is on it.
+  // A colour is "held" when it has switches and EVERY switch of that colour is occupied.
+  // A door is open while its colour is held OR while something stands in the doorway (it never closes on anyone).
+  // Everything is derived from the current positions, so Undo / Restart need no extra state.
+  const COLOR_NAMES = { orange: 'Orange', teal: 'Teal', pink: 'Pink' };
+  const SWITCH_HEX = { orange: '#f97316', teal: '#14b8a6', pink: '#ec4899' };
+  function occupied(state, x, y) {
+    return (state.player.x === x && state.player.y === y) || !!boxAt(state, x, y);
+  }
+  function colorHeld(level, state, color) {
+    const list = (level.switches || []).filter(s => s.color === color);
+    return list.length > 0 && list.every(s => occupied(state, s.x, s.y));
+  }
+  function doorAt(level, x, y) {
+    return (level.doors || []).find(d => d.x === x && d.y === y) || null;
+  }
+  function doorOpen(level, state, door) {
+    return occupied(state, door.x, door.y) || colorHeld(level, state, door.color);
+  }
+  function isClosedDoor(level, state, x, y) {
+    const d = doorAt(level, x, y);
+    return !!d && !doorOpen(level, state, d);
+  }
+  // ---------- Portals ----------
+  // Portals come in linked pairs (same colour). Moving onto one puts the mover on the other one.
+  // Landing does not trigger the exit portal again. If the exit cell is blocked (wall, box, closed door)
+  // the entrance is blocked too: the move simply does not happen. This applies to the player, to pushed boxes
+  // and to automatically sliding boxes.
+  const PORTAL_NAMES = { lime: 'Lime', indigo: 'Indigo' };
+  const PORTAL_HEX = { lime: '#84cc16', indigo: '#6366f1' };
+  const PORTAL_LABEL = { lime: 'A', indigo: 'B' };
+  function portalAt(level, x, y) {
+    return (level.portals || []).find(p => p.x === x && p.y === y) || null;
+  }
+  function portalPartner(level, p) {
+    return (level.portals || []).find(q => q.color === p.color && !(q.x === p.x && q.y === p.y)) || null;
+  }
+  function isFree(level, state, x, y) {
+    return !isWall(level, x, y) && !boxAt(state, x, y) && !(state.player.x === x && state.player.y === y)
+      && !isClosedDoor(level, state, x, y);
+  }
+
+  // ---------- Movement ----------
+  function movePlayer(level, state, dir) {
+    const [dx, dy] = DIRS[dir];
+    const nx = state.player.x + dx, ny = state.player.y + dy;
+    if (isWall(level, nx, ny) || isClosedDoor(level, state, nx, ny)) return false;
+    const box = boxAt(state, nx, ny);
+    let boxDest = null;
+    if (box) {
+      const bx = nx + dx, by = ny + dy;
+      if (isWall(level, bx, by) || isClosedDoor(level, state, bx, by) || boxAt(state, bx, by)) return false;
+      boxDest = { x: bx, y: by };
+      const bp = portalAt(level, bx, by);
+      if (bp) {
+        const q = portalPartner(level, bp);
+        if (!q || isWall(level, q.x, q.y) || isClosedDoor(level, state, q.x, q.y) ||
+            (q.x === nx && q.y === ny) || boxAt(state, q.x, q.y)) return false;
+        boxDest = { x: q.x, y: q.y };
+      }
+    }
+    let dest = { x: nx, y: ny };
+    const pp = portalAt(level, nx, ny);
+    if (pp) {
+      const q = portalPartner(level, pp);
+      if (!q || isWall(level, q.x, q.y) || isClosedDoor(level, state, q.x, q.y)) return false;
+      const boxThere = state.boxes.some(b => b !== box && b.x === q.x && b.y === q.y) ||
+        (boxDest && boxDest.x === q.x && boxDest.y === q.y);
+      if (boxThere) return false;
+      dest = { x: q.x, y: q.y };
+    }
+    if (box) { box.x = boxDest.x; box.y = boxDest.y; }
+    state.player.x = dest.x; state.player.y = dest.y;
+    return true;
+  }
+
+  // Auto boxes: the front-most box moves first so same-colour boxes do not block each other;
+  // a blocked box simply stays put and never cancels the player's move.
+  function moveAutoBoxes(level, state, dir) {
+    const rule = AUTO[dir];
+    if (!rule) return;
+    const group = state.boxes
+      .filter(b => b.color === rule.color)
+      .sort((p, q) => (q.x * rule.dx + q.y * rule.dy) - (p.x * rule.dx + p.y * rule.dy));
+    for (const b of group) {
+      const tx = b.x + rule.dx, ty = b.y + rule.dy;
+      if (!isFree(level, state, tx, ty)) continue;
+      const p = portalAt(level, tx, ty);
+      if (p) {
+        const q = portalPartner(level, p);
+        if (q && isFree(level, state, q.x, q.y)) { b.x = q.x; b.y = q.y; }
+        continue;
+      }
+      b.x = tx; b.y = ty;
+
+    }
+  }
+
+  // ---------- Win / lose checks ----------
+  function onTarget(level, box) {
+    return level.targets.some(t => t.color === box.color && t.x === box.x && t.y === box.y);
+  }
+  function checkWin(level, state) {
+    return level.targets.every(t => state.boxes.some(b => b.color === t.color && b.x === t.x && b.y === t.y));
+  }
+
+  // ---------- Scoring ----------
+  // 3 stars: steps <= par; 2 stars: steps <= twoStarMax; 1 star: steps <= maxSteps; otherwise 0 (level failed)
+  function calcStars(level, steps) {
+    if (steps <= level.par) return 3;
+    if (steps <= level.twoStarMax) return 2;
+    if (steps <= level.maxSteps) return 1;
+    return 0;
+  }
+  function starText(n) {
+    return n > 0 ? '★'.repeat(n) + '☆'.repeat(3 - n) : '-';
+  }
+
+  // ---------- Progress storage (LocalStorage) ----------
+  const STORAGE_KEY = 'sokobanDoubleCommand.progress.v1';
+  function emptyProgress() { return { stars: {}, steps: {}, unlocked: 0 }; }
+
+  function loadProgress() {
+    const p = emptyProgress();
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (raw && typeof raw === 'object') {
+        if (raw.stars && typeof raw.stars === 'object') p.stars = raw.stars;
+        if (raw.steps && typeof raw.steps === 'object') p.steps = raw.steps;
+        if (Number.isInteger(raw.unlocked) && raw.unlocked >= 0) p.unlocked = raw.unlocked;
+      }
+    } catch (e) { /* storage unavailable or corrupt: start fresh */ }
+    return p;
+  }
+  function saveProgress(p) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
+  }
+  function clearProgress() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+  }
+
+  // Records a finished level. A worse result never overwrites a better one.
+  function recordResult(progress, levels, index, steps, stars) {
+    const id = levels[index].id;
+    const oldStars = progress.stars[id] || 0;
+    const oldSteps = progress.steps[id];
+    const newBest = stars > oldStars || (stars === oldStars && (oldSteps === undefined || steps < oldSteps));
+    if (stars > oldStars) progress.stars[id] = stars;
+    if (oldSteps === undefined || steps < oldSteps) progress.steps[id] = steps;
+    if (index + 1 < levels.length) progress.unlocked = Math.max(progress.unlocked, index + 1);
+    saveProgress(progress);
+    return newBest;
+  }
+
+  // ---------- Turn flow ----------
+  // 1 input -> 2 validate -> 3 move player/push -> 4-5 auto boxes -> 6 steps+1 -> 7 win -> 8 lose
+  function takeTurn(level, state, dir) {
+    if (state.over) return false;
+    if (!movePlayer(level, state, dir)) return false; // Invalid moves cost no step
+    moveAutoBoxes(level, state, dir);
+    state.steps++;
+    if (checkWin(level, state)) state.over = 'win';
+    else if (state.steps >= level.maxSteps) state.over = 'lose';
+    return true;
+  }
+
+  // ---------- Rendering ----------
+  const $ = id => document.getElementById(id);
+  const els = {
+    floor: $('floor'), pieces: $('pieces'),
+    steps: $('steps'), stepsStat: $('stepsStat'), maxSteps: $('maxSteps'), bestStars: $('bestStars'),
+    g3: $('g3'), g2: $('g2'), g1: $('g1'),
+    level: $('levelLabel'), hint: $('hint'), status: $('status'),
+    undo: $('undo'), restart: $('restart'), reset: $('resetProgress'),
+    levelsBtn: $('levelsBtn'), ruleList: $('ruleList'),
+    helpBtn: $('helpBtn'), tutOverlay: $('tutorialOverlay'), tutBoard: $('tutBoard'), tutFloor: $('tutFloor'), tutPieces: $('tutPieces'),
+    tutMiniWrap: $('tutMiniWrap'), tutTitle: $('tutTitle'), tutText: $('tutText'), tutKeys: $('tutKeys'), tutDots: $('tutDots'),
+    tutPrev: $('tutPrev'), tutNext: $('tutNext'), tutSkip: $('tutSkip'),
+    selectOverlay: $('selectOverlay'), levelGrid: $('levelGrid'), selectClose: $('selectClose'),
+    overlay: $('overlay'), modal: $('modal'), modalTitle: $('modalTitle'), modalText: $('modalText'),
+    winBox: $('winBox'), bigStars: $('bigStars'), newBest: $('newBest'),
+    dSteps: $('dSteps'), dPar: $('dPar'), dBest: $('dBest'), dBestStars: $('dBestStars'),
+    modalUndo: $('modalUndo'), modalRestart: $('modalRestart'), modalNext: $('modalNext')
+  };
+
+  let playerEl = null;
+  let boxEls = [];
+  let switchEls = [];
+  let doorEls = [];
+
+  function place(el, x, y) {
+    el.style.transform = 'translate(calc(var(--cell) * ' + x + '), calc(var(--cell) * ' + y + '))';
+  }
+
+  function createView(lv, floorEl, piecesEl, varsEl) {
+    const rows = lv.map.length, cols = lv.map[0].length;
+    varsEl.style.setProperty('--cols', cols);
+    varsEl.style.setProperty('--rows', rows);
+    floorEl.innerHTML = '';
+    piecesEl.innerHTML = '';
+    const tiles = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const t = document.createElement('div');
+        t.className = 'tile';
+        if (lv.map[y][x] === '#') t.classList.add('wall');
+        else if ((x + y) % 2) t.classList.add('alt');
+        const target = lv.targets.find(g => g.x === x && g.y === y);
+        if (target) t.classList.add('target', target.color);
+        floorEl.appendChild(t);
+        tiles.push(t);
+      }
+    }
+    const view = {};
+    view.switchEls = (lv.switches || []).map(sw => {
+      const t = tiles[sw.y * cols + sw.x];
+      t.classList.add('switch', 'sw-' + sw.color);
+      t.title = COLOR_NAMES[sw.color] + ' switch';
+      return { sw: sw, t: t };
+    });
+    view.doorEls = (lv.doors || []).map(d => {
+      const t = tiles[d.y * cols + d.x];
+      t.classList.add('door', 'sw-' + d.color);
+      t.title = COLOR_NAMES[d.color] + ' door';
+      return { d: d, t: t };
+    });
+    (lv.portals || []).forEach(p => {
+      const t = tiles[p.y * cols + p.x];
+      t.classList.add('portal', 'pt-' + p.color);
+      t.dataset.label = PORTAL_LABEL[p.color];
+      t.title = PORTAL_NAMES[p.color] + ' portal';
+    });
+    view.boxEls = lv.boxes.map(b => {
+      const el = document.createElement('div');
+      el.className = 'piece box ' + b.color;
+      const inner = document.createElement('i');
+      inner.textContent = ARROWS[b.color] || '';
+      el.appendChild(inner);
+      piecesEl.appendChild(el);
+      return el;
+    });
+    view.playerEl = document.createElement('div');
+    view.playerEl.className = 'piece player';
+    view.playerEl.appendChild(document.createElement('i'));
+    piecesEl.appendChild(view.playerEl);
+    return view;
+  }
+  function updateView(view, lv, st) {
+    place(view.playerEl, st.player.x, st.player.y);
+    st.boxes.forEach((b, i) => {
+      place(view.boxEls[i], b.x, b.y);
+      view.boxEls[i].classList.toggle('done', onTarget(lv, b));
+    });
+    view.switchEls.forEach(o => o.t.classList.toggle('pressed', occupied(st, o.sw.x, o.sw.y)));
+    view.doorEls.forEach(o => o.t.classList.toggle('open', doorOpen(lv, st, o.d)));
+  }
+  function buildBoard(level) {
+    const v = createView(level, els.floor, els.pieces, document.documentElement);
+    switchEls = v.switchEls; doorEls = v.doorEls; boxEls = v.boxEls; playerEl = v.playerEl;
+  }
+
+  function showWinStars(n) {
+    els.bigStars.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const s = document.createElement('span');
+      s.textContent = '★';
+      if (i < n) {
+        s.classList.add('on');
+        s.style.animationDelay = (0.15 + i * 0.3) + 's'; // stars light up one after another
+      }
+      els.bigStars.appendChild(s);
+    }
+  }
+
+  // ---------- Game controller ----------
+  const LEVELS = window.LEVELS;
+  LEVELS.forEach(lv => { lv.switches = lv.switches || []; lv.doors = lv.doors || []; lv.portals = lv.portals || []; });
+  const progress = loadProgress();
+  let levelIndex = Math.min(progress.unlocked, LEVELS.length - 1);
+  let level = LEVELS[levelIndex];
+  let state = createState(level);
+  let history = []; // snapshots taken before each successful turn
+  let lastResult = null; // { stars, newBest } for the win dialog
+
+  function render() {
+    place(playerEl, state.player.x, state.player.y);
+    state.boxes.forEach((b, i) => {
+      place(boxEls[i], b.x, b.y);
+      boxEls[i].classList.toggle('done', onTarget(level, b));
+    });
+    switchEls.forEach(o => o.t.classList.toggle('pressed', occupied(state, o.sw.x, o.sw.y)));
+    doorEls.forEach(o => o.t.classList.toggle('open', doorOpen(level, state, o.d)));
+    const left = level.maxSteps - state.steps;
+    els.steps.textContent = state.steps;
+    els.stepsStat.classList.toggle('warn', left <= 1 && !state.over);
+    const doorColors = [];
+    (level.doors || []).forEach(d => { if (doorColors.indexOf(d.color) < 0) doorColors.push(d.color); });
+    const doorInfo = doorColors.map(c => COLOR_NAMES[c] + ' door ' +
+      (level.doors.filter(d => d.color === c).every(d => doorOpen(level, state, d)) ? 'open' : 'closed'));
+    els.status.textContent = state.over ? '' :
+      left + (left === 1 ? ' step left' : ' steps left') + (doorInfo.length ? ' \u00B7 ' + doorInfo.join(' \u00B7 ') : '');
+    els.bestStars.textContent = starText(progress.stars[level.id] || 0);
+    els.undo.disabled = history.length === 0;
+
+    els.overlay.hidden = !state.over;
+    els.winBox.hidden = state.over !== 'win';
+    els.modalUndo.hidden = state.over !== 'lose';
+    els.modalNext.hidden = state.over !== 'win';
+    if (state.over === 'win') {
+      const stars = calcStars(level, state.steps);
+      const hasNext = levelIndex + 1 < LEVELS.length;
+      els.modal.className = 'modal win';
+      els.modalTitle.textContent = 'Level cleared!';
+      showWinStars(stars);
+      els.newBest.hidden = !(lastResult && lastResult.newBest);
+      els.dSteps.textContent = state.steps;
+      els.dPar.textContent = level.par;
+      els.dBest.textContent = progress.steps[level.id];
+      els.dBestStars.textContent = starText(progress.stars[level.id] || 0);
+      els.modalText.textContent = hasNext ? '' : 'You cleared every level. Amazing!';
+      els.modalNext.disabled = !hasNext;
+    } else if (state.over === 'lose') {
+      els.modal.className = 'modal lose';
+      els.modalTitle.textContent = 'Out of steps';
+      els.modalText.textContent = 'You used all ' + level.maxSteps + ' steps. Undo a move or retry the level.';
+      els.modalUndo.disabled = history.length === 0;
+    }
+  }
+
+  function renderRules() {
+    els.ruleList.innerHTML = '';
+    const colors = [];
+    level.boxes.forEach(b => { if (colors.indexOf(b.color) < 0) colors.push(b.color); });
+    ['red', 'blue', 'yellow', 'purple'].filter(c => colors.indexOf(c) >= 0).forEach(c => {
+      const s = document.createElement('span');
+      s.textContent = RULE_TEXT[c][0] + ': ' + RULE_TEXT[c][1];
+      els.ruleList.appendChild(s);
+    });
+    const dc = [];
+    (level.doors || []).forEach(d => { if (dc.indexOf(d.color) < 0) dc.push(d.color); });
+    const pc = [];
+    (level.portals || []).forEach(p => { if (pc.indexOf(p.color) < 0) pc.push(p.color); });
+    pc.forEach(c => {
+      const s = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      dot.style.background = PORTAL_HEX[c];
+      dot.style.borderColor = PORTAL_HEX[c];
+      s.appendChild(dot);
+      s.appendChild(document.createTextNode(PORTAL_NAMES[c] + ' portals are linked'));
+      els.ruleList.appendChild(s);
+    });
+    dc.forEach(c => {
+      const s = document.createElement('span');
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      dot.style.background = SWITCH_HEX[c];
+      dot.style.borderColor = SWITCH_HEX[c];
+      s.appendChild(dot);
+      s.appendChild(document.createTextNode(COLOR_NAMES[c] + ' switch opens the ' + COLOR_NAMES[c].toLowerCase() + ' door'));
+      els.ruleList.appendChild(s);
+    });
+  }
+
+  // ---------- Level select ----------
+  function selectOpen() { return !els.selectOverlay.hidden; }
+
+  // ---------- Tutorial ----------
+  // The mini scenes run on the real game engine (takeTurn), so the demos always match the actual rules.
+  const TUT_KEY = 'sokobanDoubleCommand.tutorialSeen';
+  function mini(map, player, boxes, targets, extra) {
+    return Object.assign({ map: map, player: player, boxes: boxes, targets: targets, switches: [], doors: [], portals: [],
+      maxSteps: 99, par: 99, twoStarMax: 99 }, extra || {});
+  }
+  const TUT_PAGES = [
+    { title: 'Push the boxes onto the rings',
+      text: 'Move with the arrow keys or WASD (or the on-screen pad on a phone). Walk into a box to push it. Boxes cannot be pulled. Fewer steps means more stars.',
+      scene: mini(['#######', '#.....#', '#######'], { x: 1, y: 1 }, [{ color: 'yellow', x: 2, y: 1 }], [{ color: 'yellow', x: 4, y: 1 }]),
+      script: ['right', 'right'] },
+    { title: 'Coloured boxes also move by themselves',
+      text: 'Each time you move in a certain direction, every box of one colour slides one cell too. Red slides right when you move Up, blue slides left when you move Down, yellow slides up when you move Left and purple slides down when you move Right.',
+      scene: mini(['#######', '#.....#', '#.....#', '#######'], { x: 1, y: 2 }, [{ color: 'red', x: 2, y: 1 }], [{ color: 'red', x: 5, y: 1 }]),
+      script: ['up', 'down', 'up', 'down', 'up'] },
+    { title: 'Switches and doors',
+      text: 'Stand on a switch, or park a box on it, to open the door of the same colour. A door with several switches needs all of them held at once. A door never closes on anything standing in it.',
+      scene: mini(['#########', '#...#...#', '#.......#', '#...#...#', '#########'], { x: 1, y: 2 }, [], [{ color: 'purple', x: 7, y: 1 }],
+        { switches: [{ color: 'orange', x: 3, y: 2 }], doors: [{ color: 'orange', x: 4, y: 2 }] }),
+      script: ['right', 'right', 'right', 'right', 'right'] },
+    { title: 'Portals',
+      text: 'Portals come in linked pairs. Step into one and you come out of the other. Boxes can be pushed into portals too. If the exit is blocked, the entrance is blocked as well.',
+      scene: mini(['#########', '#.......#', '#########'], { x: 1, y: 1 }, [], [{ color: 'purple', x: 7, y: 1 }],
+        { portals: [{ color: 'lime', x: 3, y: 1 }, { color: 'lime', x: 6, y: 1 }] }),
+      script: ['right', 'right', 'right', 'left'] },
+    { title: 'Handy keys',
+      text: 'The hint under the title explains each level. Stuck? Undo or restart as often as you like.',
+      keys: ['Z Undo', 'R Restart', 'L Levels', 'Enter Next level', '? This tutorial'], scene: null, script: [] }
+  ];
+  let tutPage = 0, tutTimer = null, tutView = null, tutLevel = null, tutState = null, tutStep = 0;
+  function tutorialOpen() { return !els.tutOverlay.hidden; }
+  function tutStop() { if (tutTimer) { clearTimeout(tutTimer); tutTimer = null; } }
+  function tutTick() {
+    const pg = TUT_PAGES[tutPage];
+    if (!tutView || !pg.script.length) return;
+    if (tutStep >= pg.script.length) {
+      tutTimer = setTimeout(() => {
+        tutState = createState(tutLevel); tutStep = 0;
+        updateView(tutView, tutLevel, tutState);
+        tutTimer = setTimeout(tutTick, 700);
+      }, 1400);
+      return;
+    }
+    takeTurn(tutLevel, tutState, pg.script[tutStep++]);
+    updateView(tutView, tutLevel, tutState);
+    tutTimer = setTimeout(tutTick, 750);
+  }
+  function showTutPage(i) {
+    tutStop();
+    tutPage = Math.max(0, Math.min(TUT_PAGES.length - 1, i));
+    const pg = TUT_PAGES[tutPage];
+    els.tutTitle.textContent = pg.title;
+    els.tutText.textContent = pg.text;
+    els.tutMiniWrap.hidden = !pg.scene;
+    els.tutKeys.hidden = !pg.keys;
+    els.tutKeys.innerHTML = '';
+    (pg.keys || []).forEach(k => {
+      const sp = document.createElement('span');
+      const kb = document.createElement('kbd');
+      const parts = k.split(' ');
+      kb.textContent = parts.shift();
+      sp.appendChild(kb);
+      sp.appendChild(document.createTextNode(' ' + parts.join(' ')));
+      els.tutKeys.appendChild(sp);
+    });
+    els.tutDots.innerHTML = '';
+    TUT_PAGES.forEach((_, k) => {
+      const d = document.createElement('i');
+      if (k === tutPage) d.className = 'on';
+      els.tutDots.appendChild(d);
+    });
+    els.tutPrev.disabled = tutPage === 0;
+    els.tutNext.textContent = tutPage === TUT_PAGES.length - 1 ? 'Start playing' : 'Next \u25B6';
+    if (pg.scene) {
+      tutLevel = pg.scene;
+      tutView = createView(tutLevel, els.tutFloor, els.tutPieces, els.tutBoard);
+      tutState = createState(tutLevel);
+      tutStep = 0;
+      updateView(tutView, tutLevel, tutState);
+      tutTimer = setTimeout(tutTick, 900);
+    } else { tutView = null; }
+  }
+  function openTutorial() {
+    if (selectOpen()) closeSelect();
+    els.tutOverlay.hidden = false;
+    showTutPage(0);
+  }
+  function closeTutorial() {
+    tutStop();
+    els.tutOverlay.hidden = true;
+    try { localStorage.setItem(TUT_KEY, '1'); } catch (e) { /* storage may be unavailable */ }
+  }
+  function tutNext() { if (tutPage >= TUT_PAGES.length - 1) closeTutorial(); else showTutPage(tutPage + 1); }
+  function tutPrev() { showTutPage(tutPage - 1); }
+  function blocked() { return selectOpen() || tutorialOpen(); }
+
+  function openSelect() {
+    els.levelGrid.innerHTML = '';
+    let lastChapter = null, grid = null;
+    LEVELS.forEach((lv, i) => {
+      if (lv.chapter !== lastChapter) {
+        lastChapter = lv.chapter;
+        const t = document.createElement('div');
+        t.className = 'chap';
+        t.textContent = lv.chapter;
+        els.levelGrid.appendChild(t);
+        grid = document.createElement('div');
+        grid.className = 'lvgrid';
+        els.levelGrid.appendChild(grid);
+      }
+      const locked = i > progress.unlocked;
+      const b = document.createElement('button');
+      b.className = 'lv' + (locked ? ' locked' : '') + (i === levelIndex ? ' current' : '');
+      b.disabled = locked;
+      const n = document.createElement('span');
+      n.textContent = lv.id;
+      const st = document.createElement('small');
+      st.textContent = locked ? '\u{1F512}' : starText(progress.stars[lv.id] || 0).replace(/-/g, '\u2606\u2606\u2606');
+      b.appendChild(n);
+      b.appendChild(st);
+      if (!locked) b.addEventListener('click', () => { closeSelect(); loadLevel(i); });
+      grid.appendChild(b);
+    });
+    els.selectOverlay.hidden = false;
+  }
+  function closeSelect() { els.selectOverlay.hidden = true; }
+
+  function loadLevel(index) {
+    levelIndex = index;
+    level = LEVELS[index];
+    state = createState(level);
+    history = [];
+    lastResult = null;
+    els.level.textContent = level.chapter + ' · Level ' + level.id + ': ' + level.name;
+    els.maxSteps.textContent = level.maxSteps;
+    els.g3.textContent = level.par;
+    els.g2.textContent = level.twoStarMax;
+    els.g1.textContent = level.maxSteps;
+    els.hint.textContent = level.hint || '';
+    els.hint.hidden = !level.hint;
+    renderRules();
+    buildBoard(level);
+    render();
+  }
+
+  function act(dir) {
+    if (blocked()) return;
+    const snapshot = cloneState(state);
+    if (!takeTurn(level, state, dir)) return;
+    history.push(snapshot);
+    if (state.over === 'win') {
+      const stars = calcStars(level, state.steps);
+      lastResult = { stars: stars, newBest: recordResult(progress, LEVELS, levelIndex, state.steps, stars) };
+    }
+    render();
+  }
+  function undo() {
+    if (blocked() || !history.length) return;
+    state = history.pop(); // restores player, boxes, steps and status; costs nothing
+    render();
+  }
+  function restart() {
+    if (selectOpen()) return;
+    state = createState(level);
+    history = [];
+    lastResult = null;
+    render();
+  }
+  function nextLevel() {
+    if (levelIndex + 1 < LEVELS.length) loadLevel(levelIndex + 1);
+  }
+  function resetProgress() {
+    if (!window.confirm('Erase all saved stars and unlocked levels?')) return;
+    clearProgress();
+    progress.stars = {}; progress.steps = {}; progress.unlocked = 0;
+    closeSelect();
+    loadLevel(0);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tutorialOpen()) {
+      if (e.key === 'Escape') { e.preventDefault(); closeTutorial(); }
+      else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); tutNext(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); tutPrev(); }
+      return;
+    }
+    if (e.key === '?' || e.key === 'h' || e.key === 'H') { e.preventDefault(); openTutorial(); return; }
+    if (e.key === 'Enter') {
+      if (selectOpen()) return;
+      e.preventDefault();
+      if (state.over === 'win') nextLevel();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (selectOpen()) closeSelect();
+      return;
+    }
+    if (e.key === 'l' || e.key === 'L') { e.preventDefault(); if (selectOpen()) closeSelect(); else openSelect(); return; }
+    if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); return; }
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restart(); return; }
+    const dir = KEYS[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    act(dir);
+  });
+  document.querySelectorAll('[data-dir]').forEach(btn =>
+    btn.addEventListener('click', () => act(btn.dataset.dir)));
+  els.undo.addEventListener('click', undo);
+  els.modalUndo.addEventListener('click', undo);
+  els.restart.addEventListener('click', restart);
+  els.modalRestart.addEventListener('click', restart);
+  els.modalNext.addEventListener('click', nextLevel);
+  els.reset.addEventListener('click', resetProgress);
+  els.levelsBtn.addEventListener('click', openSelect);
+  els.helpBtn.addEventListener('click', openTutorial);
+  els.tutNext.addEventListener('click', tutNext);
+  els.tutPrev.addEventListener('click', tutPrev);
+  els.tutSkip.addEventListener('click', closeTutorial);
+  els.selectClose.addEventListener('click', closeSelect);
+
+  loadLevel(levelIndex);
+  (function maybeShowTutorial() {
+    let seen = false;
+    try { seen = localStorage.getItem(TUT_KEY) === '1'; } catch (e) { /* ignore */ }
+    if (!seen && progress.unlocked === 0 && Object.keys(progress.stars).length === 0) openTutorial();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -60,10 +60,10 @@ body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none
 #touch button.big{width:26vmin;height:26vmin;font-size:9vmin;background:#d9623f66}
 #stick::after{content:"▼ 防";position:absolute;bottom:4%;width:100%;text-align:center;font-size:4vmin}
 .join{display:flex;gap:1.5em;align-items:center;justify-content:center}.qr svg{width:7.5em;height:7.5em;display:block;background:#fff}.touch .wide .card span,.touch .wide .card small{line-height:1.1}.touch .wide .rows{display:grid;grid-template-columns:1fr 1fr;max-width:none}.touch .wide .set{grid-template-columns:1fr auto 5.5em auto}.touch .wide h1{font-size:1.3em}
-/* 直向手機：整頁旋轉 90° 填滿螢幕，不用轉手機 */
+/* 直向手機：只旋轉遊戲畫面填滿螢幕；觸控層不轉，維持左右手位置 */
 @media (orientation:portrait){
   .touch #turn{display:none!important}
-  .touch #wrap,.touch #touch{
+  .touch #wrap{
     position:fixed!important;
     width:100dvh!important;
     height:100dvw!important;
@@ -81,8 +81,47 @@ body{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none
     inset:0!important;
     font-size:clamp(10px,min(1.6vh,2.8vw),18px)!important;
   }
-  .touch #touch{z-index:6;pointer-events:none}
+  /* 觸控層：不旋轉，貼齊螢幕，搖桿左、按鈕右 */
+  .touch #touch{
+    position:fixed!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    transform:none!important;
+    z-index:6;
+    pointer-events:none;
+  }
   .touch.playing #touch{display:block}
+  .touch #stick{
+    left:max(12px,env(safe-area-inset-left))!important;
+    right:auto!important;
+    bottom:max(20px,env(safe-area-inset-bottom))!important;
+    top:auto!important;
+    width:min(42vw,38vh)!important;
+    height:min(42vw,38vh)!important;
+  }
+  .touch #touch button{
+    left:auto!important;
+    right:max(10px,env(safe-area-inset-right))!important;
+    width:min(17vw,15vh)!important;
+    height:min(17vw,15vh)!important;
+    font-size:min(5.5vw,4.5vh)!important;
+    /* 用 --y 當離底距離，--x 微調水平（愈大愈靠左） */
+    bottom:calc(var(--y) * 0.85vw + 12px + env(safe-area-inset-bottom))!important;
+    right:calc(var(--x) * 0.35vw + 10px + env(safe-area-inset-right))!important;
+  }
+  .touch #touch button.big{
+    width:min(22vw,18vh)!important;
+    height:min(22vw,18vh)!important;
+  }
+  .touch #touch #menu{
+    left:auto!important;
+    right:max(10px,env(safe-area-inset-right))!important;
+    top:max(10px,env(safe-area-inset-top))!important;
+    bottom:auto!important;
+    width:min(11vw,9vh)!important;
+    height:min(11vw,9vh)!important;
+  }
 }
 </style></head><body><div id="wrap"><canvas id="c" width="960" height="540"></canvas><div id="ui"></div></div>
 <div id="touch"><div id="stick"><i></i></div><button id="menu">☰</button>
@@ -2793,8 +2832,9 @@ if(TOUCH){root.classList.add("touch");document.body.classList.add("touch");game.
  const set=(i,on)=>{const k=keys[0][i];if(on){if(!input.down[k])input.tap[k]=1;input.down[k]=1}else delete input.down[k]};
  pads.querySelectorAll("[data-a]").forEach(b=>{const end=()=>{set(+b.dataset.a,false);b.classList.remove("on")};b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(+b.dataset.a,true);b.classList.add("on")};b.onpointerup=b.onpointercancel=b.onlostpointercapture=end});
  const st=document.getElementById("stick"),knob=st.firstElementChild;let id=null;
- const move=e=>{if(e.pointerId!==id)return;const q=st.getBoundingClientRect(),h=q.width/2;let dx=e.clientX-q.left-h,dy=e.clientY-q.top-h;const k=Math.min(1,h/(Math.hypot(dx,dy)||1));dx*=k;dy*=k;
-  set(0,dx<-h*.3);set(1,dx>h*.3);set(3,dy>h*.5);knob.style.transform=`translate(${dx}px,${dy}px)`};
+ const move=e=>{if(e.pointerId!==id)return;const q=st.getBoundingClientRect(),cx=q.left+q.width/2,cy=q.top+q.height/2,h=Math.min(q.width,q.height)/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy;const len=Math.hypot(dx,dy)||1;const k=Math.min(1,h/len);dx*=k;dy*=k;
+  set(0,dx<-h*.28);set(1,dx>h*.28);set(3,dy>h*.45);knob.style.transform=`translate(${dx}px,${dy}px)`};
  const stop=e=>{if(e.pointerId!==id)return;id=null;[0,1,2,3].forEach(i=>set(i,false));knob.style.transform=""};
  st.onpointerdown=e=>{e.preventDefault();id=e.pointerId;st.setPointerCapture(id);move(e)};st.onpointermove=move;st.onpointerup=st.onpointercancel=stop;
  document.getElementById("menu").onpointerup=()=>game.togglePause();

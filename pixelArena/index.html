@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><title>像素競技場</title>
@@ -2562,7 +2561,7 @@ class CombatSystem{
     if(id==2&&t>8&&t%6==0){const o=this.foes(c).find(o=>Math.hypot(o.x-c.x,o.y-c.y)<180);if(o){o.inv=0;c.x+=(o.x-c.x)*.45;c.y+=(o.y-c.y)*.25;const last=t>=60;this.hit(c,o,last?11:5,last?12:.4,last?8:2,c.face)}fx.burst(c.x+f*28,c.y-35,"#ff6b7d",8);sfx.play(680,.05)}
     if(id==3&&t>12&&t%7==0&&t<72){const o=this.foes(c)[0],y=c.y-70;P({type:"rocket",row:3,vx:f*6.5,vy:-4+Math.random()*3,y,dmg:8,kx:8,ky:6,r:10,home:o,boom:50,life:100});sfx.play(150,.18,"sawtooth")}
     if(t>=(id==2?68:id==3?78:48))c.move=null}}
-  else c.move=null}
+  else c.move=null}}
 class ProjectileSystem{
  constructor(){this.list=[]}add(p){this.list.push(p)}
  step(){for(const p of this.list){

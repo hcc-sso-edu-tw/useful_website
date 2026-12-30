@@ -30,8 +30,27 @@ small{font-size:.8em;color:var(--dim);line-height:1.6}.code{font-size:2.6em;lett
 .row{flex-wrap:nowrap}.row .card{min-width:0;flex:1}
 .panel.pick{width:99%;padding:.3em .8em;gap:.28em}.pick h1{font-size:1.45em}.pick nav{margin:0}
 .tabs,.slots,.roster{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.5em;width:100%}.tabs button{padding:.2em}
-.slot{border:3px solid;background:#171138;padding:.35em;display:flex;flex-direction:column;align-items:center;gap:.25em;cursor:pointer;opacity:.7}
-.slot.on{opacity:1;background:linear-gradient(#3b2c7d,#1b1442);box-shadow:0 0 16px #ffd35c99}.slot canvas{height:4.4em;width:auto}.slot button{padding:.1em .6em;font-size:.85em}
+.roster button{position:relative;transition:transform .15s cubic-bezier(.2,1.4,.4,1),background .2s,box-shadow .25s,filter .2s;overflow:hidden}
+.roster button::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at center,#ffd35c55,transparent 70%);opacity:0;transition:opacity .25s;pointer-events:none}
+.roster button:hover{transform:translateY(-3px) scale(1.04);filter:brightness(1.15)}
+.roster button.sel{transform:translateY(-4px) scale(1.08);box-shadow:0 0 0 2px #fff,0 0 20px #ffd35caa,0 8px 16px #0008;z-index:1}
+.roster button.sel::after{opacity:1}
+.roster button.pop{animation:charPop .4s cubic-bezier(.2,1.6,.4,1)}
+.roster button canvas{transition:transform .25s cubic-bezier(.2,1.4,.4,1),filter .25s}
+.roster button.sel canvas{transform:scale(1.12);filter:drop-shadow(0 0 6px #ffd35c)}
+.roster button.pop canvas{animation:charSpin .45s ease-out}
+@keyframes charPop{0%{transform:scale(.6) translateY(12px);opacity:.3;filter:brightness(2)}40%{transform:scale(1.15) translateY(-6px)}100%{transform:scale(1.08) translateY(-4px);opacity:1}}
+@keyframes charSpin{0%{transform:scale(.5) rotate(-12deg);filter:brightness(3) blur(2px)}60%{transform:scale(1.2) rotate(4deg);filter:brightness(1.4)}100%{transform:scale(1.12) rotate(0);filter:drop-shadow(0 0 6px #ffd35c)}}
+.slot{border:3px solid;background:#171138;padding:.35em;display:flex;flex-direction:column;align-items:center;gap:.25em;cursor:pointer;opacity:.7;transition:opacity .2s,background .25s,box-shadow .3s,transform .2s}
+.slot.on{opacity:1;background:linear-gradient(#3b2c7d,#1b1442);box-shadow:0 0 16px #ffd35c99;transform:scale(1.03)}
+.slot canvas{height:4.4em;width:auto;transition:transform .3s cubic-bezier(.2,1.4,.4,1),filter .3s}
+.slot.on canvas{transform:scale(1.08);filter:drop-shadow(0 0 8px var(--gold,#ffd35c))}
+.slot.swap canvas{animation:slotSwap .5s cubic-bezier(.2,1.5,.4,1)}
+@keyframes slotSwap{0%{transform:scale(.4) translateY(20px);opacity:0;filter:brightness(2)}50%{transform:scale(1.15) translateY(-4px)}100%{transform:scale(1.08);opacity:1}}
+.slot button{padding:.1em .6em;font-size:.85em}
+.info{transition:opacity .2s}
+.info.flash{animation:infoFlash .35s ease}
+@keyframes infoFlash{0%{opacity:.3;transform:translateX(-8px)}100%{opacity:1;transform:none}}
 .trio{display:flex;gap:.3em}.trio button.sel{outline:2px solid #fff}
 .roster button{padding:.2em;min-width:0;display:flex;flex-direction:column;align-items:center}.roster canvas{width:100%;max-width:4em;height:auto}.roster button.sel{background:linear-gradient(#ffd35c,#e8902f);color:#21123a}
 .info{font-size:.85em;color:var(--dim);line-height:1.3}.info b{color:var(--gold);font-size:1.15em}
@@ -2474,7 +2493,8 @@ class InputManager{
 
 class Character{
  constructor(slot,id){Object.assign(this,{slot,id,s:CHARS[id],ctl:slot.ctl,team:slot.team,label:slot.label,lives:game.cfg.lives,energy:0,kos:0,ai:{t:0,i:{}}});if(game.cfg.mode=="3v3"){this.roster=slot.trio.slice();this.lives=3}this.spawn(slot.n)}
- spawn(n){this.chain=this.chainT=0;this.lastHit=null;if(this.roster){this.id=this.roster[3-this.lives];this.s=CHARS[this.id]}Object.assign(this,{x:250+n*153,y:150,vx:0,vy:0,face:n<2?1:-1,hp:this.s.hp,pct:0,inv:90,stun:0,move:null,t:0,cd:0,jumps:2,ground:false,guard:false,land:0,dead:0})}
+ spawn(n){this.chain=this.chainT=0;this.lastHit=null;if(this.roster){this.id=this.roster[3-this.lives];this.s=CHARS[this.id]}const g=PLATS[0]||{x:150,y:430,w:660};const gap=g.w/(Math.max(2,(game.chars&&game.chars.length)||2)+1);const px=g.x+gap*(n+1);Object.assign(this,{x:px,y:g.y,vx:0,vy:0,face:n%2? -1:1,hp:this.s.hp,pct:0,inv:60,stun:0,move:null,t:0,cd:0,jumps:2,ground:true,guard:false,land:0,dead:0,spawnT:game.intro>0?0:40});
+  if(typeof fx!=="undefined"){fx.burst(this.x,this.y-40,this.s.col,24);fx.ring.push({x:this.x,y:this.y-36,r:90,l:22,col:this.s.col});sfx.play(520,.25,"sine",.6)}}
  get box(){return{x:this.x-this.s.w/2,y:this.y-this.s.h,w:this.s.w,h:this.s.h}}}
 
 class PhysicsEngine{
@@ -2640,7 +2660,9 @@ class AIController{
 const ai=new AIController();
 
 class CharacterController{
- update(c){if(c.lives<=0)return;if(c.dead){if(--c.dead==0)c.spawn(c.slot.n);return}
+ update(c){if(c.lives<=0)return;if(c.dead){if(--c.dead==0)c.spawn(c.slot.n);return}if(c.spawnT>0)c.spawnT--;
+  /* 倒數中：站定不動 */
+  if(game.intro>0){c.vx=0;c.vy=0;c.move=null;c.guard=false;c.input={};c.inv=Math.max(c.inv,2);physics.step(c);return}
   c.inv--;c.cd--;c.chainT--;c.dodge--;c.land--;c.energy=Math.min(100,c.energy+.02);
   const i=c.ctl=="DUMMY"?{}:c.ctl=="CPU"?ai.read(c):input.read(c);c.guard=false;c.input=i;if(i.attackP&&c.move=="n")c.queued=true;
   const side=(i.right?1:0)-(i.left?1:0);
@@ -2664,7 +2686,7 @@ class GameRenderer{
  glow(x,y,r,col){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+"00");ctx.globalCompositeOperation="lighter";ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.globalCompositeOperation="source-over"}
  dot(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
  moon(r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,r,-1.45,1.45);ctx.quadraticCurveTo(r*1.05,0,r*.12,-r*.99);ctx.fill()}
- fighter(c,now){if(c.dead||c.lives<=0)return;if(c._hid){ctx.globalAlpha=.15;}const m=c.move,t=c.t,d=c.face,S=CHARS[c.id];const idle=c.id<4?7:0;let f=idle,sx=1,sy=1,rot=0,ox=0,oy=0,su=0;
+ fighter(c,now){if(c.dead||c.lives<=0)return;const m=c.move,t=c.t,d=c.face,S=CHARS[c.id];const idle=c.id<4?7:0;let f=idle,sx=1,sy=1,rot=0,ox=0,oy=0,su=0;
   if(m){su=m=="special"?10:m=="ult"?24:S[m][5];
    if(t<=su){const k=t/su;f=4;ox=-d*7*k;rot=-.16*k;sx=1+.07*k;sy=1-.08*k}
    else{const k=Math.max(0,1-(t-su)/12);f=m=="n"||m=="a"?5:6;ox=d*16*k;rot=.15*k+(m=="a"?.25:0);sx=1+.13*k;sy=1-.06*k}}
@@ -2678,7 +2700,8 @@ class GameRenderer{
   if(c.dodge>30||Math.abs(c.vx)>8)for(let i=3;i;i--){ctx.globalAlpha=.4-i*.1;this.sprite(ctx,c.id,f,x-c.vx*i*2,y,d,.5,sx,sy,rot)}
   ctx.globalAlpha=1;if(c.rage>0)this.glow(c.x,c.y-40,50+c.rage/8,"#ff7a3c");if(c.inv>50){this.glow(c.x,c.y-40,65,"#88ddff");ctx.fillStyle="#bef4";ctx.fillRect(c.x-18,0,36,c.y)}
   if(m=="ult"&&t<su){this.glow(c.x,c.y-36,90,S.col);ctx.strokeStyle=S.col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y-36,20+(su-t)*4,0,7);ctx.stroke()}
-  ctx.globalAlpha=c.inv>0&&c.inv<=50&&(now/70|0)%2?.5:1;this.sprite(ctx,c.id,f,x,y,d,.5,sx,sy,rot);ctx.globalAlpha=1;
+  let spA=1,spS=1;if(c.spawnT>0){const k=1-c.spawnT/40;spA=Math.min(1,k*1.5);spS=.4+k*.6;sx*=spS;sy*=spS;this.glow(c.x,c.y-40,30+c.spawnT*2,c.s.col)}
+  ctx.globalAlpha=(c.inv>0&&c.inv<=50&&(now/70|0)%2?.5:1)*spA*(c._hid?.15:1);this.sprite(ctx,c.id,f,x,y,d,.5,sx,sy,rot);ctx.globalAlpha=1;
   if(m&&S[m]){const[,R,,,,u,act]=S[m],k=(t-u)/(act+5);if(k>0&&k<1){ctx.save();ctx.translate(c.x,c.y-38);ctx.scale(d,.75);ctx.rotate((k-.5)*1.6);ctx.globalAlpha=1-k;this.moon(R,S.col);this.moon(R*.82,"#fff");ctx.restore();ctx.globalAlpha=1}}
   if(c.guard){this.glow(c.x,c.y-36,55,"#66aaff");ctx.strokeStyle="#cef";ctx.lineWidth=2;ctx.beginPath();ctx.arc(c.x,c.y-36,44,0,7);ctx.stroke()}
   this.text(c.label,c.x,c.y-S.h-18,13,c.slot.color);if(c.chain>1&&c.chainT>0)this.text(c.chain+" 連擊！",c.x,c.y-S.h-38,16+Math.min(12,c.chain*2),c.chain>4?"#ff7a3c":"#ffe05c")}
@@ -2694,8 +2717,11 @@ class GameRenderer{
  draw(now){const st=STAGES[game.cfg.stage];ctx.save();
 ctx.translate((Math.random()-.5)*fx.shake,(Math.random()-.5)*fx.shake);this.scene(now);
   const k=game.clock%480;if(st.hazard&&k>300){const on=k>390;this.rect(game.vent-32,on?120:432,64,on?320:8,on?"#ff8a2caa":k%20<10?"#ffe27a":"#ff5d2c");if(on)this.glow(game.vent,380,120,"#ff6a2c")}
-  for(const g of fx.ghost){ctx.globalAlpha=g.l/45;this.sprite(ctx,g.id,4,g.x,g.y,g.face,.5*g.l/45,1,1,g.l/5)}ctx.globalAlpha=1;
+  for(const g of fx.ghost){const k=g.l/45;ctx.globalAlpha=k*.9;const sc=.35+k*.25,rot=(45-g.l)*.04*(g.face||1);this.sprite(ctx,g.id,4,g.x,g.y,g.face,sc,1+(.45-k)*.3,1-(.45-k)*.2,rot);ctx.globalAlpha=1}
   for(const c of game.chars)this.fighter(c,now);for(const p of proj.list)this.shot(p,now);
+  /* 開場倒數 3 2 1 */
+  if(game.intro>0){const t=game.intro;let label=t>180?"3":t>120?"2":t>60?"1":"開始！";const phase=t>60?((t-1)%60)/60:t/60;const sc=1.2+phase*.8;ctx.save();ctx.globalAlpha=Math.min(1,.3+phase);ctx.translate(480,240);ctx.scale(sc,sc);this.text(label,0,0,t>60?90:56,t>60?"#ffd35c":"#6ff0c8");ctx.restore();
+    ctx.globalAlpha=.5;this.text("準備開戰",480,320,22,"#fff4d6");ctx.globalAlpha=1}
   for(const r of fx.ring){const R=r.r*(1-r.l/40);this.glow(r.x,r.y,R*1.2,r.col);ctx.strokeStyle="#fff";ctx.lineWidth=r.l/4;ctx.beginPath();ctx.arc(r.x,r.y,R,0,7);ctx.stroke()}
   for(const a of fx.anim)this.art(a.r,Math.max(0,7-(a.l/(a.r==4?3.1:3)|0)),a.x,a.y,a.s);for(const p of fx.p)this.rect(p.x,p.y,4,4,p.col);for(const t of fx.txt)this.text(t.s,t.x,t.y,18,"#ffe27a");ctx.restore();
   const sec=Math.ceil(game.time/60);this.rect(430,8,100,34,"#0009");this.text(`${sec/60|0}:${String(sec%60).padStart(2,"0")}`,480,34,24);
@@ -2711,10 +2737,18 @@ class Game{
   this.slots=COLORS.map((color,n)=>({n,color,id:n,ctl:n?"CPU":"K1",side:n%2,trio:[n,n+2,n+4]}));this.pick={n:0,k:0}}
  count(){const m=this.cfg.mode;return m=="1 vs 1"||m=="3v3"||m=="train"?2:m=="2 vs 2"?4:this.cfg.players}
  start(){PLATS=STAGES[this.cfg.stage].plats;this.clock=0;const one=this.slots.every(s=>s.side==this.slots[0].side);fx.clear();proj.list=[];input.down={};input.tap={};
+  this.intro=210;this.chars=[];
   this.chars=this.slots.slice(0,this.count()).map((s,n)=>{s.label=(s.ctl=="CPU"?"電腦":"玩家")+(n+1);s.team=this.cfg.mode=="2 vs 2"?(one?n%2:s.side):n;return new Character(s,s.id)});if(this.cfg.mode=="train")this.chars[1].ctl="DUMMY";
-  this.time=this.cfg.mins*3600;this.over=0;this.champ=null;this.state="play";ui.innerHTML=""}
+  /* 站定位在平台上、面向中央 */
+  {const g=PLATS[0],n=this.chars.length;this.chars.forEach((ch,i)=>{const x=g.x+g.w*(i+1)/(n+1);ch.x=x;ch.y=g.y;ch.ground=true;ch.vy=0;ch.vx=0;ch.spawnT=0;ch.inv=30;ch.face=x<480?1:-1})}
+  this.time=this.cfg.mins*3600;this.over=0;this.champ=null;this.state="play";ui.innerHTML="";
+  sfx.play(440,.15,"square",1)}
  ko(t,by){if(t.dead||t.lives<=0||t.team===this.champ)return;by=by||(t.lastHit&&t.lastT-this.time<300?t.lastHit:null);fx.ghost.push({id:t.id,x:t.x,y:Math.min(t.y,520),face:t.face,vx:t.x<480?5:-5,vy:-7,l:45});t.lives--;t.dead=90;t.move=null;fx.burst(Math.max(20,Math.min(940,t.x)),Math.min(t.y-30,520),t.slot.color,40);fx.shake=18;sfx.play(400,.5,"sawtooth",.15);if(by)by.kos++}
- step(){for(const c of this.chars)control.update(c);proj.step();fx.step();this.hazard();input.tap={};if(this.cfg.mode=="train"){for(const c of this.chars){c.lives=3;if(c.stun<=0&&c.inv<=0){c.hp=c.s.hp;c.pct=0}}this.chars[0].energy=100}else this.time--;
+ step(){if(this.intro>0){const prev=this.intro;this.intro--;
+    if(this.intro==180||this.intro==120||this.intro==60)sfx.play(330,.2,"square",1);
+    if(this.intro==0){sfx.play(523,.35,"square",1.2);fx.shake=8;for(const ch of this.chars){ch.inv=30;ch.spawnT=20}}
+    for(const c of this.chars)control.update(c);fx.step();input.tap={};return}
+  for(const c of this.chars)control.update(c);proj.step();fx.step();this.hazard();input.tap={};if(this.cfg.mode=="train"){for(const c of this.chars){c.lives=3;if(c.stun<=0&&c.inv<=0){c.hp=c.s.hp;c.pct=0}}this.chars[0].energy=100}else this.time--;
   const alive=new Set(this.chars.filter(c=>c.lives>0).map(c=>c.team));if(alive.size<2){if(!this.over&&alive.size)this.champ=[...alive][0];this.over++}
   if(this.over>60||this.time<=0)this.finish()}
  finish(){this.state="result";const score={};for(const c of this.chars){const hp=c.dead?1:Math.max(0,c.hp)/c.s.hp;score[c.team]=(score[c.team]||0)+(c.lives>0?c.lives*1000+Math.round(hp*999):0)}
@@ -2743,12 +2777,19 @@ class UIManager{
  main(msg=""){game.state="menu";game.chars=[];this.show("像素競技場",msg?`<p>${msg}</p>`:"",[["⚔ 單機對戰",()=>this.select(),"p"],["🌐 連線對戰",()=>this.online()],...(TOUCH?[]:[["⌨ 按鍵設定",()=>this.binds()]]),["⚙ 遊戲設定",()=>this.settings(()=>this.main())]],{cls:"main",sub:"PIXEL ARENA"})}
  online(){game.state="menu";this.show("連線對戰",'<small>房主建立房間後，把 5 位數代碼傳給朋友。雙方都需要網路。</small><input id="code" maxlength="5" inputmode="numeric" placeholder="房間代碼" aria-label="房間代碼">',[["建立房間",()=>net.host(),"p"],["用代碼加入",()=>net.join(document.getElementById("code").value.trim())],["返回",()=>this.main(),"b"]],{cls:"list"})}
  lobby(d){game.state="menu";game.chars=[];const h=net.role=="host",c=game.cfg,re=()=>net.lobby();
-  const list=d.slots.map(([id,ctl],n)=>`<div class="card" style="border-color:${COLORS[n]}"><b>玩家 ${n+1}${n==d.me?"（你）":""}</b><span>${CHARS[id].name}</span><small>${ctl=="CPU"?"電腦":"真人"}</small></div>`).join("");
+  const myId=(d.slots[d.me]||d.slots[0]||[0])[0];
+  const list=d.slots.map(([id,ctl],n)=>`<div class="card" style="border-color:${COLORS[n]}"><b>玩家 ${n+1}${n==d.me?"（你）":""}</b><canvas width="100" height="90" data-c="${id}" data-f="1"></canvas><span>${CHARS[id].name}</span><small>${ctl=="CPU"?"電腦":"真人"}</small></div>`).join("");
+  const roster=CHARS.map((ch,i)=>`<button data-pick="${i}" class="${i==myId?"sel":""}"><canvas width="100" height="90" data-c="${i}" data-f="1"></canvas>${ch.name}</button>`).join("");
   let qr="";if(h&&location.protocol.startsWith("http")){const q=qrcode(0,"M");q.addData(location.origin+location.pathname+"?room="+net.code);q.make();qr=`<figure class="qr">${q.createSvgTag(4,8)}<figcaption>掃碼加入</figcaption></figure>`}
   else if(h)qr="<small>把遊戲放到網站上開啟，<br>這裡就會出現掃碼加入的 QR code。</small>";
-  this.show("等待房間",`<div class="join"><div class="code">${net.code}</div>${qr}</div><div class="row">${list}</div>${h?"":`<small>${STAGES[d.stage].name}・${MODES[d.mode]}・等待房主開始</small>`}`,
-  [...(h?[["開始對戰",()=>net.begin(),"p"],["分享代碼",()=>navigator.share?navigator.share({text:"像素競技場房間代碼："+net.code}).catch(()=>{}):navigator.clipboard?.writeText(net.code)]]:[]),["更換角色",()=>net.pick()],["離開房間",()=>net.leave(),"d"]],
-  {cls:"wide",rows:h?[["模式",MODES[c.mode],c,"mode",Object.keys(MODES).slice(0,3),re],["場地",STAGES[c.stage].name,c,"stage",[0,1,2],re],["電腦難度",LEVELS[c.level],c,"level",[0,1,2],re],["命數",c.lives,c,"lives",[1,2,3,5],re]]:[]})}
+  this.show("等待房間",`<div class="join"><div class="code">${net.code}</div>${qr}</div><div class="row">${list}</div><small>點選角色直接更換（你的角色）</small><div class="roster">${roster}</div>${h?"":`<small>${STAGES[d.stage].name}・${MODES[d.mode]}・等待房主開始</small>`}`,
+  [...(h?[["開始對戰",()=>net.begin(),"p"],["分享代碼",()=>navigator.share?navigator.share({text:"像素競技場房間代碼："+net.code}).catch(()=>{}):navigator.clipboard?.writeText(net.code)]]:[]),["離開房間",()=>net.leave(),"d"]],
+  {cls:"wide",rows:h?[["模式",MODES[c.mode],c,"mode",Object.keys(MODES).slice(0,3),re],["場地",STAGES[c.stage].name,c,"stage",[0,1,2],re],["電腦難度",LEVELS[c.level],c,"level",[0,1,2],re],["命數",c.lives,c,"lives",[1,2,3,5],re]]:[]});
+  ui.querySelectorAll("canvas[data-c]").forEach(e=>{const i=+e.dataset.c,f=i<4?7:0;rend.sprite(e.getContext("2d"),i,f,e.width/2,e.height-4,+e.dataset.f,(e.height-8)/FR[i*8+f][3])});
+  ui.querySelectorAll("[data-pick]").forEach(e=>e.onclick=ev=>{ev.stopPropagation();sfx.play(700,.05);
+    ui.querySelectorAll("[data-pick]").forEach(b=>b.classList.remove("sel","pop"));
+    e.classList.add("sel","pop");
+    net.pick(+e.dataset.pick)})}
  result(d){game.state="result";
   const who=n=>(d.rows[n][1]?"玩家 ":"電腦 ")+(n+1),win=d.draw?[]:d.rows.map((x,n)=>n).filter(n=>d.rows[n][4]==d.team);
   const winner=d.draw?"雙方分數相同":d.duo?"紅藍"[d.team]+"隊獲勝":d.rows[win[0]][1]?who(win[0])+" 獲勝":"電腦獲勝";
@@ -2778,7 +2819,13 @@ class UIManager{
   on("[data-t]",d=>game.slots[d.t].side^=1);
   on("[data-ctl]",d=>{const s=game.slots[d.ctl],l=TOUCH?["CPU","K1"]:["CPU","K1","K2","G1","G2","G3","G4"];s.ctl=l[(l.indexOf(s.ctl)+1)%l.length]});
   on("[data-h]",d=>{const i=+d.h;if(relay){cur.trio[P.k]=i;if(P.k<2)P.k++;else if(P.n==0){P.n=1;P.k=0}}else cur.id=i});
-  all("[data-h]",e=>{e.onmouseenter=()=>ui.querySelector(".info").innerHTML=info(+e.dataset.h)})}
+  all("[data-h]",e=>{e.onmouseenter=()=>ui.querySelector(".info").innerHTML=info(+e.dataset.h)});
+  /* 選角切換動畫 */
+  requestAnimationFrame(()=>{
+    const sel=ui.querySelector(".roster button.sel");if(sel){sel.classList.add("pop");setTimeout(()=>sel.classList.remove("pop"),450)}
+    const on=ui.querySelector(".slot.on");if(on){on.classList.add("swap");setTimeout(()=>on.classList.remove("swap"),520)}
+    const inf=ui.querySelector(".info");if(inf){inf.classList.add("flash");setTimeout(()=>inf.classList.remove("flash"),360)}
+  })}
  setup(){const c=game.cfg,re=()=>this.setup(),row=(label,key,list,text)=>[label,text,c,key,list,re];
   this.show("比賽設定","",[["選擇場地 ▶",()=>this.stages(),"p"],["返回選角",()=>this.select(),"b"]],{sub:c.mode=="2 vs 2"?"隊伍在選角畫面設定":"",
   rows:[row("電腦難度","level",[0,1,2],LEVELS[c.level]),row("命數","lives",[1,2,3,5],c.lives),row("時間","mins",[1,2,3,5],c.mins+" 分"),row("傷害倍率","dmg",[.5,1,1.5,2],c.dmg+" 倍")]})}
@@ -2798,19 +2845,19 @@ const net={role:null,ev:[],conns:[],rec:false,n:0,last:0,
   p.on("open",()=>this.lobby());p.on("disconnected",()=>setTimeout(()=>this.peer===p&&!p.destroyed&&p.reconnect(),800));p.on("error",e=>this.leave("連線失敗："+e.type));
   p.on("connection",c=>c.on("open",()=>{const s=game.slots.find(s=>s.n&&s.ctl=="CPU");if(!s||game.state!="menu"){c.send({k:"no"});return}
    s.ctl="NET";s.remote={h:0,p:0};c.slot=s;this.conns.push(c);this.lobby();
-   c.on("data",d=>{if(d.k=="in"){s.remote.h=d.h&255;s.remote.p|=d.p&255}else if(d.k=="pick"){s.id=(s.id+1)%8;if(game.state=="menu")this.lobby()}});
+   c.on("data",d=>{if(d.k=="in"){s.remote.h=d.h&255;s.remote.p|=d.p&255}else if(d.k=="pick"){if(d.id!=null)s.id=d.id&7;else s.id=(s.id+1)%8;if(game.state=="menu")this.lobby()}});
    c.on("close",()=>{this.conns=this.conns.filter(x=>x!==c);s.ctl="CPU";for(const f of game.chars)if(f.slot===s)f.ctl="CPU";if(game.state=="menu")this.lobby()})}))},
  join(code){if(!/^\d{5}$/.test(code))return menus.main("請輸入 5 位數房間代碼");this.leave(true);this.role="guest";this.code=code;
   const p=this.peer=new Peer();menus.show("連線中…","",[["取消",()=>this.leave()]]);p.on("error",e=>this.leave("連線失敗："+e.type));
   p.on("open",()=>{const c=this.up=p.connect("pixarena-tw2-"+code,{reliable:true});c.on("close",()=>this.leave("房間已關閉"));
    c.on("data",d=>{if(d.k=="lobby"){this.me=d.me;menus.lobby(d)}else if(d.k=="end")menus.result(d);else if(d.k=="no")this.leave("房間已滿或比賽進行中");else if(d.k=="s")this.apply(d)})})},
  lobby(){const d={k:"lobby",slots:game.slots.map(s=>[s.id,s.ctl]),mode:game.cfg.mode,stage:game.cfg.stage};this.conns.forEach(c=>c.send({...d,me:c.slot.n}));menus.lobby({...d,me:0})},
- pick(){if(this.role=="guest")this.up.send({k:"pick"});else{game.slots[0].id=(game.slots[0].id+1)%8;this.lobby()}},
+ pick(id){id=id|0;if(id<0||id>7)return;if(this.role=="guest")this.up.send({k:"pick",id});else{game.slots[0].id=id;this.lobby()}},
  begin(){const max=Math.max(1,...this.conns.map(c=>c.slot.n+1));if(max>2&&game.cfg.mode=="1 vs 1")game.cfg.mode="Free-for-all";game.cfg.players=Math.max(max,game.cfg.players);game.start()},
- snap(){if(++this.n%2)return;this.send({k:"s",c:game.chars.map(c=>[...KEYS_C.map(k=>c[k]),c.slot.n]),pr:proj.list.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,r:p.r,type:p.type,col:p.col,row:p.row})),anim:fx.anim,time:game.time,stage:game.cfg.stage,clock:game.clock,vent:game.vent,ring:fx.ring,txt:fx.txt,ghost:fx.ghost,shake:fx.shake,ev:this.ev.splice(0)})},
+ snap(){if(++this.n%2)return;this.send({k:"s",c:game.chars.map(c=>[...KEYS_C.map(k=>c[k]),c.slot.n]),pr:proj.list.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,r:p.r,type:p.type,col:p.col,row:p.row})),anim:fx.anim,time:game.time,stage:game.cfg.stage,clock:game.clock,vent:game.vent,intro:game.intro,ring:fx.ring,txt:fx.txt,ghost:fx.ghost,shake:fx.shake,ev:this.ev.splice(0)})},
  apply(d){if(game.state!="play"){game.state="play";ui.innerHTML="";input.down={};input.tap={};fx.clear()}
   game.chars=d.c.map(a=>{const o={slot:{n:a[KEYS_C.length],color:COLORS[a[KEYS_C.length]]}};KEYS_C.forEach((k,i)=>o[k]=a[i]);o.s=CHARS[o.id];return o});proj.list=d.pr;
-  game.time=d.time;game.cfg.stage=d.stage;game.clock=d.clock;game.vent=d.vent;fx.ring=d.ring;fx.txt=d.txt;fx.ghost=d.ghost;fx.anim=d.anim;fx.shake=d.shake;
+  game.time=d.time;game.cfg.stage=d.stage;game.clock=d.clock;game.vent=d.vent;if(d.intro!=null)game.intro=d.intro;fx.ring=d.ring;fx.txt=d.txt;fx.ghost=d.ghost;fx.anim=d.anim;fx.shake=d.shake;
   for(const[t,...a]of d.ev)t=="b"?fx.burst(...a):sfx.play(...a)},
  tick(){if(this.role!="guest"||game.state!="play")return;let h=0,p=0;keys[0].forEach((k,i)=>{if(input.down[k])h|=1<<i;if(input.tap[k])p|=1<<i});input.tap={};
   if(h!=this.last||p){this.up.send({k:"in",h,p});this.last=h}for(const q of fx.p){q.x+=q.vx;q.y+=q.vy;q.vy+=.2;q.l--}fx.p=fx.p.filter(q=>q.l>0)},
